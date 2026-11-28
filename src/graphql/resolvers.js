@@ -2430,7 +2430,7 @@ module.exports = {
       }
     },
 
-    getServices: async (_, __, { prisma }) => {
+    getServices: async () => {
       try {
         const services = await prisma.service.findMany({
           include: {
@@ -2461,7 +2461,7 @@ module.exports = {
       }
     },
 
-    getService: async (_, { slug }, { prisma }) => {
+    getService: async (_, { slug }) => {
       try {
         const service = await prisma.service.findUnique({
           where: {
