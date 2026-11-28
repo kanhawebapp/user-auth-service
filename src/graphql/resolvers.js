@@ -2430,17 +2430,11 @@ module.exports = {
       }
     },
 
-    getServices: async () => {
+    getServices: async (_, __, { prisma }) => {
       try {
         const services = await prisma.service.findMany({
           include: {
             category: true,
-
-            astrologerMappings: {
-              select: {
-                price: true,
-              },
-            },
           },
           orderBy: {
             createdAt: "desc",
@@ -2449,45 +2443,32 @@ module.exports = {
 
         return services.map((service) => ({
           ...service,
-          createdAt: service.createdAt.toISOString(),
-          updatedAt: service.updatedAt.toISOString(),
+
+          createdAt: service.createdAt?.toISOString(),
+          updatedAt: service.updatedAt?.toISOString(),
+
           category: service.category
             ? {
                 ...service.category,
-                createdAt: service.category.createdAt.toISOString(),
+                createdAt: service.category.createdAt?.toISOString(),
+                updatedAt: service.category.updatedAt?.toISOString(),
               }
             : null,
         }));
       } catch (error) {
         console.error("getServices error:", error);
-
         throw new Error(error.message || "Failed to fetch services");
       }
     },
 
-    getService: async (_, { slug }) => {
+    getService: async (_, { slug }, { prisma }) => {
       try {
         const service = await prisma.service.findUnique({
           where: {
             slug,
           },
-
           include: {
             category: true,
-
-            astrologerMappings: {
-              include: {
-                astrologer: {
-                  include: {
-                    pricing: {
-                      where: {
-                        isActive: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
           },
         });
 
@@ -2498,38 +2479,22 @@ module.exports = {
         return {
           ...service,
 
-          createdAt: service.createdAt.toISOString(),
-          updatedAt: service.updatedAt.toISOString(),
+          createdAt: service.createdAt?.toISOString(),
+          updatedAt: service.updatedAt?.toISOString(),
 
           category: service.category
             ? {
                 ...service.category,
-                createdAt: service.category.createdAt.toISOString(),
+                createdAt: service.category.createdAt?.toISOString(),
+                updatedAt: service.category.updatedAt?.toISOString(),
               }
             : null,
-
-          astrologerMappings: service.astrologerMappings.map((mapping) => ({
-            ...mapping,
-
-            astrologer: {
-              ...mapping.astrologer,
-            },
-          })),
         };
       } catch (error) {
         console.error("getService error:", error);
-
         throw new Error(error.message || "Failed to fetch service");
       }
     },
-    // getServiceBooking: async (_, { id }) => {
-    //   return prisma.serviceBooking.findUnique({
-    //     where: { id },
-    //     include: {
-    //       service: true,
-    //     },
-    //   });
-    // },
 
     getMyServiceBookings: async (_, { page = 1, limit = 10 }, { user }) => {
       const skip = (page - 1) * limit;
