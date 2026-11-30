@@ -2188,3 +2188,17 @@ model LiveViewerSession {
   @@unique([liveStreamId, agoraUid])
   @@index([userId, expiresAt])
 }
+
+model HealingEnquiry {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  dob       String
+  gender    String
+  tag       String   @default("ENQUIRY")
+  createdAt DateTime @default(now())
+
+  @@index([phone])
+  @@index([tag])
+  @@index([createdAt])
+}
