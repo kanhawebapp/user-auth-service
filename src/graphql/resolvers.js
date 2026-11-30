@@ -6900,8 +6900,7 @@ getCategory: async (_, { slug }, { prisma }) => {
       }
     },
 
-    // new astrologer
-    // new astrologer
+   
     createAstrologerApplication: async (_, { input }) => {
       try {
         if (!input.phoneNumber || !input.name) {
@@ -7232,30 +7231,58 @@ getCategory: async (_, { slug }, { prisma }) => {
       }
     },
 
-    createServiceBooking: async (_, { input }, { user }) => {
-      if (!user) {
-        throw new Error("Unauthorized");
-      }
+   createServiceBooking: async (_, { input }, { user }) => {
+  if (!user) {
+    throw new Error("Unauthorized");
+  }
 
-      const service = await prisma.service.findUnique({
-        where: {
-          id: input.serviceId,
-        },
-      });
-
-      if (!service) {
-        throw new Error("Service not found");
-      }
-
-      return prisma.serviceBooking.create({
-        data: {
-          ...input,
-          userId: user.id,
-          amount: null,
-        },
-      });
+  const service = await prisma.service.findUnique({
+    where: {
+      id: input.serviceId,
     },
+    select: {
+      id: true,
+      price: true,
+      isActive: true,
+    },
+  });
 
+  if (!service) {
+    throw new Error("Service not found");
+  }
+
+  if (!service.isActive) {
+    throw new Error("This service is currently unavailable");
+  }
+
+  const booking = await prisma.serviceBooking.create({
+    data: {
+      serviceId: service.id,
+
+      // User details
+      name: input.name,
+    
+      phone: input.phone,
+      dob: input.dob,
+    
+      pob: input.pob,
+      gender: input.gender,
+      concern: input.concern,
+
+      // Authenticated user
+      userId: user.id,
+
+      // Price fetched from Service table
+      amount: service.price,
+
+      // Initial booking/payment status
+      paymentStatus: "PENDING",
+      bookingStatus: "PENDING",
+    },
+  });
+
+  return booking;
+},
     updateBookingAstrologer: async (_, { bookingId, astrologerId }) => {
       // Check booking
       const booking = await prisma.serviceBooking.findUnique({

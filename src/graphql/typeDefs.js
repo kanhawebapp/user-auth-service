@@ -1142,21 +1142,18 @@ module.exports = gql`
     createdAt: String!
     updatedAt: String!
   }
-  input CreateServiceBookingInput {
-    serviceId: ID!
-    astrologerId: ID
-    name: String!
-    email: String!
-    phone: String!
-
-    dob: String!
-    tob: String!
-    pob: String!
-
-    gender: String
-
-    concern: String
-  }
+input CreateServiceBookingInput {
+  serviceId: ID!
+  amount: Float!
+  name: String!
+  email: String!
+  phone: String!
+  dob: String!
+  tob: String!
+  pob: String!
+  gender: String!
+  concern: String!
+}
   type ServiceAstrologer {
     id: ID!
     price: Float!
