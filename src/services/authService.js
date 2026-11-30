@@ -59,7 +59,7 @@ const sendOTPService = async (countryCode, mobile) => {
     // Generate OTP
    // const otp = generateOtp();
     let otp;
-    if(phoneKey=="+91-98989898"){
+    if(phoneKey=="+91-9898989898"){
       otp="1234";
     }
     else{
