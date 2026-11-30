@@ -1082,31 +1082,33 @@ module.exports = gql`
     COMPLETED
     CANCELLED
   }
-type ServiceBooking {
-  id: ID!
+  type ServiceBooking {
+    id: ID!
 
-  service: Service!
+    service: Service!
 
-  astrologerId: String
-  astrologer: Astrologer
+    astrologerId: String
+    astrologer: Astrologer
 
-  name: String!
-  phone: String!
+    name: String!
+    email: String!
+    phone: String!
 
-  dob: String!
-  pob: String!
+    dob: String!
+    tob: String!
+    pob: String!
 
-  gender: String
-  concern: String
+    gender: String
+    concern: String
 
-  amount: Float
+    amount: Float
 
-  paymentStatus: PaymentStatus!
-  bookingStatus: BookingStatus!
+    paymentStatus: PaymentStatus!
+    bookingStatus: BookingStatus!
 
-  createdAt: String!
-  updatedAt: String!
-}
+    createdAt: String!
+    updatedAt: String!
+  }
   enum CouponType {
     CASHBACK
     DISCOUNT
@@ -1140,15 +1142,21 @@ type ServiceBooking {
     createdAt: String!
     updatedAt: String!
   }
-input CreateServiceBookingInput {
-  serviceId: ID!
-  name: String!
-  phone: String!
-  dob: String!
-  pob: String!
-  gender: String!
-  concern: String!
-}
+  input CreateServiceBookingInput {
+    serviceId: ID!
+    astrologerId: ID
+    name: String!
+    email: String!
+    phone: String!
+
+    dob: String!
+    tob: String!
+    pob: String!
+
+    gender: String
+
+    concern: String
+  }
   type ServiceAstrologer {
     id: ID!
     price: Float!
