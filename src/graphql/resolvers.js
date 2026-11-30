@@ -2390,7 +2390,7 @@ module.exports = {
     },
 
    
-getCategory: async (_, { slug }, { prisma }) => {
+getCategory: async (_, { slug }) => {
   try {
     const category = await prisma.category.findUnique({
       where: { slug },
