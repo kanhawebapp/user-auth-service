@@ -938,7 +938,7 @@ module.exports = gql`
     metaDescription: String
     primaryKeyword: String
     supportingKeywords: String
-    astrologerMappings: [AstrologerMapping!]!
+    astrologerMappings: [ServiceAstrologer!]
     price: Float
     category: Category
     isActive: Boolean!
