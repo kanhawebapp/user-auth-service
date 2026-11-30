@@ -9359,5 +9359,23 @@ module.exports = {
         throw new Error(error.message || "Unable to start interaction");
       }
     },
+
+    createHealingEnquiry: async (_, { input }) => {
+  if (!prisma) {
+    throw new Error("Prisma client not found");
+  }
+
+  return prisma.healingEnquiry.create({
+    data: {
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      dob: input.dob,
+
+      gender: input.gender,
+
+      tag: "ENQUIRY",
+    },
+  });
+},
   },
 };

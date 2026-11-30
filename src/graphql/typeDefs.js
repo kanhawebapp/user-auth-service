@@ -2001,6 +2001,28 @@ module.exports = gql`
     totalVideoCalls: Int!
   }
 
+  type HealingEnquiry {
+  id: ID!
+  name: String!
+  phone: String!
+  dob: String!
+  
+  gender: String!
+ 
+  tag: String!
+  createdAt: String!
+}
+
+input CreateHealingEnquiryInput {
+  name: String!
+  phone: String!
+  dob: String!
+  
+  gender: String!
+ 
+  tag: String!
+}
+
   type Query {
     # puja services
     pujaServices: [PujaService!]!
@@ -2248,5 +2270,9 @@ module.exports = gql`
     startLiveInteraction(requestId: ID!): LiveInteractionRequest!
 
     endLiveInteraction(requestId: ID!): LiveInteractionRequest!
+
+    createHealingEnquiry(input: CreateHealingEnquiryInput!): HealingEnquiry!
+
+
   }
 `;
