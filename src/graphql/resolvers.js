@@ -2389,33 +2389,31 @@ module.exports = {
       }
     },
 
-   
-getCategory: async (_, { slug }) => {
-  try {
-    const category = await prisma.category.findUnique({
-      where: { slug },
-      include: {
-        services: true,
-      },
-    });
+    getCategory: async (_, { slug }) => {
+      try {
+        const category = await prisma.category.findUnique({
+          where: { slug },
+          include: {
+            services: true,
+          },
+        });
 
-    if (!category) {
-      throw new Error("Category not found");
-    }
+        if (!category) {
+          throw new Error("Category not found");
+        }
 
-    return {
-      ...category,
-      services: category.services.map((service) => ({
-        ...service,
-        price: service.price ?? null,
-      })),
-    };
-  } catch (error) {
-    console.error("getCategory error:", error);
-    throw new Error(error.message || "Failed to fetch category");
-  }
-},
-
+        return {
+          ...category,
+          services: category.services.map((service) => ({
+            ...service,
+            price: service.price ?? null,
+          })),
+        };
+      } catch (error) {
+        console.error("getCategory error:", error);
+        throw new Error(error.message || "Failed to fetch category");
+      }
+    },
 
     getServices: async () => {
       try {
@@ -6900,7 +6898,6 @@ getCategory: async (_, { slug }) => {
       }
     },
 
-   
     createAstrologerApplication: async (_, { input }) => {
       try {
         if (!input.phoneNumber || !input.name) {
@@ -7231,7 +7228,7 @@ getCategory: async (_, { slug }) => {
       }
     },
 
-   createServiceBooking: async (_, { input }, { user }) => {
+createServiceBooking: async (_, { input }, { user }) => {
   if (!user) {
     throw new Error("Unauthorized");
   }
@@ -7255,33 +7252,25 @@ getCategory: async (_, { slug }) => {
     throw new Error("This service is currently unavailable");
   }
 
-  const booking = await prisma.serviceBooking.create({
+  return prisma.serviceBooking.create({
     data: {
       serviceId: service.id,
+      userId: user.id,
 
-      // User details
       name: input.name,
-    
       phone: input.phone,
       dob: input.dob,
-    
       pob: input.pob,
       gender: input.gender,
       concern: input.concern,
 
-      // Authenticated user
-      userId: user.id,
-
-      // Price fetched from Service table
+      // Always fetch amount from database
       amount: service.price,
 
-      // Initial booking/payment status
       paymentStatus: "PENDING",
       bookingStatus: "PENDING",
     },
   });
-
-  return booking;
 },
     updateBookingAstrologer: async (_, { bookingId, astrologerId }) => {
       // Check booking
