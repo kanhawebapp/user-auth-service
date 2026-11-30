@@ -1146,11 +1146,11 @@ module.exports = gql`
     serviceId: ID!
     astrologerId: ID
     name: String!
-    email: String!
+    #email: String!
     phone: String!
 
     dob: String!
-    tob: String!
+    #tob: String!
     pob: String!
 
     gender: String
