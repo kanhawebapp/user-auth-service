@@ -2474,19 +2474,26 @@ module.exports = {
           throw new Error("Service not found");
         }
 
-        return {
+           return {
           ...service,
 
-          createdAt: service.createdAt?.toISOString(),
-          updatedAt: service.updatedAt?.toISOString(),
+          createdAt: service.createdAt.toISOString(),
+          updatedAt: service.updatedAt.toISOString(),
 
           category: service.category
             ? {
                 ...service.category,
-                createdAt: service.category.createdAt?.toISOString(),
-                updatedAt: service.category.updatedAt?.toISOString(),
+                createdAt: service.category.createdAt.toISOString(),
               }
             : null,
+
+          astrologerMappings: service.astrologerMappings.map((mapping) => ({
+            ...mapping,
+
+            astrologer: {
+              ...mapping.astrologer,
+            },
+          })),
         };
       } catch (error) {
         console.error("getService error:", error);
