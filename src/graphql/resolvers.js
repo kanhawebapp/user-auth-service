@@ -2459,47 +2459,59 @@ module.exports = {
       }
     },
 
-    getService: async (_, { slug }) => {
-      try {
-        const service = await prisma.service.findUnique({
-          where: {
-            slug,
-          },
+  
+getService: async (_, { slug }) => {
+  try {
+    const service = await prisma.service.findUnique({
+      where: {
+        slug,
+      },
+      include: {
+        category: true,
+
+        astrologerMappings: {
           include: {
-            category: true,
+            astrologer: true,
           },
-        });
+        },
+      },
+    });
 
-        if (!service) {
-          throw new Error("Service not found");
-        }
+    if (!service) {
+      throw new Error("Service not found");
+    }
 
-           return {
-          ...service,
+    return {
+      ...service,
 
-          createdAt: service.createdAt.toISOString(),
-          updatedAt: service.updatedAt.toISOString(),
+      createdAt: service.createdAt.toISOString(),
+      updatedAt: service.updatedAt.toISOString(),
 
-          category: service.category
+      category: service.category
+        ? {
+            ...service.category,
+            createdAt: service.category.createdAt.toISOString(),
+          }
+        : null,
+
+      astrologerMappings: (service.astrologerMappings || []).map(
+        (mapping) => ({
+          ...mapping,
+
+          astrologer: mapping.astrologer
             ? {
-                ...service.category,
-                createdAt: service.category.createdAt.toISOString(),
+                ...mapping.astrologer,
               }
             : null,
+        })
+      ),
+    };
+  } catch (error) {
+    console.error("getService error:", error);
+    throw new Error(error.message || "Failed to fetch service");
+  }
+},
 
-          astrologerMappings: service.astrologerMappings.map((mapping) => ({
-            ...mapping,
-
-            astrologer: {
-              ...mapping.astrologer,
-            },
-          })),
-        };
-      } catch (error) {
-        console.error("getService error:", error);
-        throw new Error(error.message || "Failed to fetch service");
-      }
-    },
 
     getMyServiceBookings: async (_, { page = 1, limit = 10 }, { user }) => {
       const skip = (page - 1) * limit;
