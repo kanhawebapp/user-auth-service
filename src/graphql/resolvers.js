@@ -2394,7 +2394,15 @@ module.exports = {
         const category = await prisma.category.findUnique({
           where: { slug },
           include: {
-            services: true,
+            services: {
+              include: {
+                astrologerMappings: {
+                  select: {
+                    price: true,
+                  },
+                },
+              },
+            },
           },
         });
 
@@ -2404,13 +2412,18 @@ module.exports = {
 
         return {
           ...category,
+          createdAt: category.createdAt.toISOString(),
           services: category.services.map((service) => ({
             ...service,
-            price: service.price ?? null,
+            price:
+              service.price?? null,
+            createdAt: service.createdAt.toISOString(),
+            updatedAt: service.updatedAt.toISOString(),
           })),
         };
       } catch (error) {
         console.error("getCategory error:", error);
+
         throw new Error(error.message || "Failed to fetch category");
       }
     },
@@ -6898,6 +6911,8 @@ module.exports = {
       }
     },
 
+    // new astrologer
+    // new astrologer
     createAstrologerApplication: async (_, { input }) => {
       try {
         if (!input.phoneNumber || !input.name) {
@@ -7228,50 +7243,30 @@ module.exports = {
       }
     },
 
-createServiceBooking: async (_, { input }, { user }) => {
-  if (!user) {
-    throw new Error("Unauthorized");
-  }
+    createServiceBooking: async (_, { input }, { user }) => {
+      if (!user) {
+        throw new Error("Unauthorized");
+      }
 
-  const service = await prisma.service.findUnique({
-    where: {
-      id: input.serviceId,
+      const service = await prisma.service.findUnique({
+        where: {
+          id: input.serviceId,
+        },
+      });
+
+      if (!service) {
+        throw new Error("Service not found");
+      }
+
+      return prisma.serviceBooking.create({
+        data: {
+          ...input,
+          userId: user.id,
+          amount: null,
+        },
+      });
     },
-    select: {
-      id: true,
-      price: true,
-      isActive: true,
-    },
-  });
 
-  if (!service) {
-    throw new Error("Service not found");
-  }
-
-  if (!service.isActive) {
-    throw new Error("This service is currently unavailable");
-  }
-
-  return prisma.serviceBooking.create({
-    data: {
-      serviceId: service.id,
-      userId: user.id,
-
-      name: input.name,
-      phone: input.phone,
-      dob: input.dob,
-      pob: input.pob,
-      gender: input.gender,
-      concern: input.concern,
-
-      // Always fetch amount from database
-      amount: service.price,
-
-      paymentStatus: "PENDING",
-      bookingStatus: "PENDING",
-    },
-  });
-},
     updateBookingAstrologer: async (_, { bookingId, astrologerId }) => {
       // Check booking
       const booking = await prisma.serviceBooking.findUnique({
