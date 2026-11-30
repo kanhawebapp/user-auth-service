@@ -1442,11 +1442,11 @@ model ServiceBooking {
   astrologer   Astrologer? @relation(fields: [astrologerId], references: [id])
 
   name  String
-  email String
+  //email String
   phone String
 
   dob String
-  tob String
+  //tob String
   pob String
 
   gender  String?
