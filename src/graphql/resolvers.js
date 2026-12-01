@@ -7259,25 +7259,7 @@ module.exports = {
       }
     },
 
-createServiceBooking: async (_, { input }, { user }) => {
-  if (!user?.id) {
-    throw new Error("Please login to continue booking");
-  }
-
-  // Verify authenticated user exists in database
-  const existingUser = await prisma.user.findUnique({
-    where: {
-      id: user.id,
-    },
-    select: {
-      id: true,
-    },
-  });
-
-  if (!existingUser) {
-    throw new Error("Invalid user session. Please login again.");
-  }
-
+createServiceBooking: async (_, { input }, { prisma }) => {
   const service = await prisma.service.findUnique({
     where: {
       id: input.serviceId,
@@ -7291,12 +7273,11 @@ createServiceBooking: async (_, { input }, { user }) => {
   return prisma.serviceBooking.create({
     data: {
       ...input,
-      userId: existingUser.id,
+      userId: input.userId,
       amount: null,
     },
   });
 },
-
     updateBookingAstrologer: async (_, { bookingId, astrologerId }) => {
       // Check booking
       const booking = await prisma.serviceBooking.findUnique({
