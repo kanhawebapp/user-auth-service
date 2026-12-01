@@ -7259,7 +7259,7 @@ module.exports = {
       }
     },
 
-createServiceBooking: async (_, { input }, { prisma }) => {
+createServiceBooking: async (_, { input }) => {
   const service = await prisma.service.findUnique({
     where: {
       id: input.serviceId,
