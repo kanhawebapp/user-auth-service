@@ -9376,21 +9376,27 @@ module.exports = {
       }
     },
 
-    createHealingEnquiry: async (_, { input }) => {
-      if (!prisma) {
-        throw new Error("Prisma client not found");
-      }
+  createHealingEnquiry: async (_, { input }, { prisma }) => {
+  if (!prisma) {
+    throw new Error("Prisma client not found");
+  }
 
-      return prisma.healingEnquiry.create({
-        data: {
-          name: input.name.trim(),
-          phone: input.phone.trim(),
-          dob: input.dob,
-          gender: input.gender,
-          concern:input.txt,
-          tag: "ENQUIRY",
-        },
-      });
+  console.log("Healing Enquiry Input:", input);
+
+  const enquiry = await prisma.healingEnquiry.create({
+    data: {
+      name: input.name.trim(),
+      phone: input.phone.trim(),
+      dob: input.dob,
+      gender: input.gender,
+      concern: input.concern?.trim() || null,
+      tag: "ENQUIRY",
     },
+  });
+
+  console.log("Saved Healing Enquiry:", enquiry);
+
+  return enquiry;
+},
   },
 };
