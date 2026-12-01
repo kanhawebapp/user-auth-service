@@ -2005,10 +2005,9 @@ module.exports = gql`
   id: ID!
   name: String!
   phone: String!
-  dob: String!
-  
+  dob: String!  
   gender: String!
- 
+ concern: String
   tag: String!
   createdAt: String!
 }
@@ -2016,10 +2015,9 @@ module.exports = gql`
 input CreateHealingEnquiryInput {
   name: String!
   phone: String!
-  dob: String!
-  
+  dob: String!  
   gender: String!
- 
+ concern: String
   tag: String!
 }
 

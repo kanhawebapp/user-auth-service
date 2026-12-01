@@ -2415,8 +2415,7 @@ module.exports = {
           createdAt: category.createdAt.toISOString(),
           services: category.services.map((service) => ({
             ...service,
-            price:
-              service.price?? null,
+            price: service.price ?? null,
             createdAt: service.createdAt.toISOString(),
             updatedAt: service.updatedAt.toISOString(),
           })),
@@ -2459,59 +2458,57 @@ module.exports = {
       }
     },
 
-  
-getService: async (_, { slug }) => {
-  try {
-    const service = await prisma.service.findUnique({
-      where: {
-        slug,
-      },
-      include: {
-        category: true,
-
-        astrologerMappings: {
-          include: {
-            astrologer: true,
+    getService: async (_, { slug }) => {
+      try {
+        const service = await prisma.service.findUnique({
+          where: {
+            slug,
           },
-        },
-      },
-    });
+          include: {
+            category: true,
 
-    if (!service) {
-      throw new Error("Service not found");
-    }
+            astrologerMappings: {
+              include: {
+                astrologer: true,
+              },
+            },
+          },
+        });
 
-    return {
-      ...service,
+        if (!service) {
+          throw new Error("Service not found");
+        }
 
-      createdAt: service.createdAt.toISOString(),
-      updatedAt: service.updatedAt.toISOString(),
+        return {
+          ...service,
 
-      category: service.category
-        ? {
-            ...service.category,
-            createdAt: service.category.createdAt.toISOString(),
-          }
-        : null,
+          createdAt: service.createdAt.toISOString(),
+          updatedAt: service.updatedAt.toISOString(),
 
-      astrologerMappings: (service.astrologerMappings || []).map(
-        (mapping) => ({
-          ...mapping,
-
-          astrologer: mapping.astrologer
+          category: service.category
             ? {
-                ...mapping.astrologer,
+                ...service.category,
+                createdAt: service.category.createdAt.toISOString(),
               }
             : null,
-        })
-      ),
-    };
-  } catch (error) {
-    console.error("getService error:", error);
-    throw new Error(error.message || "Failed to fetch service");
-  }
-},
 
+          astrologerMappings: (service.astrologerMappings || []).map(
+            (mapping) => ({
+              ...mapping,
+
+              astrologer: mapping.astrologer
+                ? {
+                    ...mapping.astrologer,
+                  }
+                : null,
+            }),
+          ),
+        };
+      } catch (error) {
+        console.error("getService error:", error);
+        throw new Error(error.message || "Failed to fetch service");
+      }
+    },
 
     getMyServiceBookings: async (_, { page = 1, limit = 10 }, { user }) => {
       const skip = (page - 1) * limit;
@@ -9380,21 +9377,20 @@ getService: async (_, { slug }) => {
     },
 
     createHealingEnquiry: async (_, { input }) => {
-  if (!prisma) {
-    throw new Error("Prisma client not found");
-  }
+      if (!prisma) {
+        throw new Error("Prisma client not found");
+      }
 
-  return prisma.healingEnquiry.create({
-    data: {
-      name: input.name.trim(),
-      phone: input.phone.trim(),
-      dob: input.dob,
-
-      gender: input.gender,
-
-      tag: "ENQUIRY",
+      return prisma.healingEnquiry.create({
+        data: {
+          name: input.name.trim(),
+          phone: input.phone.trim(),
+          dob: input.dob,
+          gender: input.gender,
+          concern:input.txt,
+          tag: "ENQUIRY",
+        },
+      });
     },
-  });
-},
   },
 };
