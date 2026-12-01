@@ -2197,6 +2197,7 @@ model HealingEnquiry {
   gender    String
   tag       String   @default("ENQUIRY")
   createdAt DateTime @default(now())
+  concern String?
 
   @@index([phone])
   @@index([tag])
