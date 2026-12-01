@@ -2203,3 +2203,13 @@ model HealingEnquiry {
   @@index([tag])
   @@index([createdAt])
 }
+model Language {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
