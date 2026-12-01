@@ -9376,7 +9376,7 @@ module.exports = {
       }
     },
 
-  createHealingEnquiry: async (_, { input }, { prisma }) => {
+  createHealingEnquiry: async (_, { input }) => {
   if (!prisma) {
     throw new Error("Prisma client not found");
   }
