@@ -1144,6 +1144,7 @@ module.exports = gql`
   }
   input CreateServiceBookingInput {
     serviceId: ID!
+      userId: String!
     astrologerId: ID
     name: String!
     #email: String!

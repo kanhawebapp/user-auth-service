@@ -7261,9 +7261,7 @@ module.exports = {
 
 createServiceBooking: async (_, { input }) => {
   const service = await prisma.service.findUnique({
-    where: {
-      id: input.serviceId,
-    },
+    where: { id: input.serviceId },
   });
 
   if (!service) {
@@ -7273,7 +7271,6 @@ createServiceBooking: async (_, { input }) => {
   return prisma.serviceBooking.create({
     data: {
       ...input,
-      userId: input.userId,
       amount: null,
     },
   });
@@ -9371,27 +9368,27 @@ createServiceBooking: async (_, { input }) => {
       }
     },
 
-  createHealingEnquiry: async (_, { input }) => {
-  if (!prisma) {
-    throw new Error("Prisma client not found");
-  }
+    createHealingEnquiry: async (_, { input }) => {
+      if (!prisma) {
+        throw new Error("Prisma client not found");
+      }
 
-  console.log("Healing Enquiry Input:", input);
+      console.log("Healing Enquiry Input:", input);
 
-  const enquiry = await prisma.healingEnquiry.create({
-    data: {
-      name: input.name.trim(),
-      phone: input.phone.trim(),
-      dob: input.dob,
-      gender: input.gender,
-      concern: input.concern?.trim() || null,
-      tag: "ENQUIRY",
+      const enquiry = await prisma.healingEnquiry.create({
+        data: {
+          name: input.name.trim(),
+          phone: input.phone.trim(),
+          dob: input.dob,
+          gender: input.gender,
+          concern: input.concern?.trim() || null,
+          tag: "ENQUIRY",
+        },
+      });
+
+      console.log("Saved Healing Enquiry:", enquiry);
+
+      return enquiry;
     },
-  });
-
-  console.log("Saved Healing Enquiry:", enquiry);
-
-  return enquiry;
-},
   },
 };
