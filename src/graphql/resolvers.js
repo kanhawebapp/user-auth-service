@@ -4845,7 +4845,7 @@ module.exports = {
         if (!otp) throw new Error("OTP required");
 
         const { accessToken, refreshToken, user, isNewUser, hasName } =
-          await verifyOTPService(countryCode, mobile, otp, source, andriodVersion, deviceName, playerId);
+          await verifyOTPService(countryCode, mobile, otp, source, playerId, andriodVersion, deviceName);
 
         if (res?.setHeader) {
           res.cookie("accessToken", accessToken, {
