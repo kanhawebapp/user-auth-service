@@ -112,7 +112,7 @@ module.exports = gql`
     vtags: String
     createdAt: String
     pricing: [AstrologerPricing]
-    rank: rank
+    rank: Int
     reviews: [Review]
   }
 
