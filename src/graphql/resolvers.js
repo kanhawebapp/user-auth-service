@@ -4836,7 +4836,7 @@ module.exports = {
 
     authWithOtp: async (
       _,
-      { countryCode, mobile, otp, source, playerId },
+      { countryCode, mobile, otp, source, playerId,andriodVersion,deviceName, },
       { res },
     ) => {
       try {

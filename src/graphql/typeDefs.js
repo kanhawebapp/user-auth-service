@@ -2176,13 +2176,15 @@ module.exports = gql`
 
   type Mutation {
     requestOtp(countryCode: String!, mobile: String!): OtpResponse!
-    authWithOtp(
-      countryCode: String!
-      mobile: String!
-      otp: String!
-      source: String!
-      playerId: String
-    ): AuthPayload
+   authWithOtp(
+    countryCode: String!
+    mobile: String!
+    otp: String!
+    source: String
+    andriodVersion: String
+    deviceName: String
+    playerId: String
+  ): AuthWithOtpResponse
     refreshToken(token: String!): AuthPayload
     logout: Boolean
     deleteUser(id: ID!): Boolean

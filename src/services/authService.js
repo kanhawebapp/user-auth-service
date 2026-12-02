@@ -90,7 +90,9 @@ const verifyOTPService = async (
   mobile,
   otp,
   source,
-  playerId = null
+  playerId = null,
+    andriodVersion = null,
+  deviceName = null
 ) => {
   try {
     if (!countryCode || !mobile || !otp) {
