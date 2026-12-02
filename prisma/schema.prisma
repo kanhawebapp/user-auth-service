@@ -260,7 +260,7 @@ model Astrologer {
   displayName String
 
   refreshToken String? @db.Text
-
+rank Int @default(0)
   languages String[]
   skills    String[]
   problems  String[]
@@ -292,6 +292,11 @@ model Astrologer {
   isEligibleCall  Boolean @default(false)
   isEligibleVideo Boolean @default(false)
   isEligibleAudio Boolean @default(false)
+
+  isGlobalChat  Boolean @default(false)
+  isGlobalCall  Boolean @default(false)
+  //isGlobalLive         Boolean @default(false)
+  //isGlobalPromotional  Boolean @default(false)
 
   isCallActive Boolean @default(false)
   isChatActive Boolean @default(false)
