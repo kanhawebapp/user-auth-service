@@ -112,7 +112,7 @@ module.exports = gql`
     vtags: String
     createdAt: String
     pricing: [AstrologerPricing]
-
+    rank: rank
     reviews: [Review]
   }
 
@@ -1091,7 +1091,7 @@ module.exports = gql`
     astrologer: Astrologer
 
     name: String!
-   #email: String!
+    #email: String!
     phone: String!
 
     dob: String!
@@ -1144,7 +1144,7 @@ module.exports = gql`
   }
   input CreateServiceBookingInput {
     serviceId: ID!
-      userId: String!
+    userId: String!
     astrologerId: ID
     name: String!
     #email: String!
@@ -2003,24 +2003,24 @@ module.exports = gql`
   }
 
   type HealingEnquiry {
-  id: ID!
-  name: String!
-  phone: String!
-  dob: String!  
-  gender: String!
- concern: String
-  tag: String!
-  createdAt: String!
-}
+    id: ID!
+    name: String!
+    phone: String!
+    dob: String!
+    gender: String!
+    concern: String
+    tag: String!
+    createdAt: String!
+  }
 
-input CreateHealingEnquiryInput {
-  name: String!
-  phone: String!
-  dob: String!  
-  gender: String!
- concern: String
-  tag: String!
-}
+  input CreateHealingEnquiryInput {
+    name: String!
+    phone: String!
+    dob: String!
+    gender: String!
+    concern: String
+    tag: String!
+  }
 
   type Query {
     # puja services
@@ -2271,7 +2271,5 @@ input CreateHealingEnquiryInput {
     endLiveInteraction(requestId: ID!): LiveInteractionRequest!
 
     createHealingEnquiry(input: CreateHealingEnquiryInput!): HealingEnquiry!
-
-
   }
 `;

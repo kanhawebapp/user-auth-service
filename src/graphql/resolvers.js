@@ -339,6 +339,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
       profilePic: astro.profilePic,
 
       name: astro.name,
+      rank: astro.rank,
 
       tags: astro.tags,
 
