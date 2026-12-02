@@ -170,6 +170,8 @@ const verifyOTPService = async (
           countryCode,
           mobile,
           source,
+          andriodVersion,
+          deviceName,
           ...(playerId ? { playerId } : {}),
         },
       });

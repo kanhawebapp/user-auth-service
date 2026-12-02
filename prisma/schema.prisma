@@ -185,6 +185,9 @@ model User {
   liveInteractionRequests LiveInteractionRequest[]
   playerId String?
 
+  andriodVersion  String?
+  deviceName      String?
+
   @@unique([countryCode, mobile])
 }
 

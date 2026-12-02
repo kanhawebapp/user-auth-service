@@ -32,6 +32,8 @@ module.exports = gql`
     wallet: UserWallet
     stats: UserDashboardStats
     profileImage: String
+    andriodVersion: String
+   deviceName: String
   }
 
   type AuthPayload {
