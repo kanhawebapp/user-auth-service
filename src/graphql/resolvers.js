@@ -979,6 +979,37 @@ module.exports = {
 
       return user;
     },
+  
+    getIntakeAppliedOffer: async (_, { id }, context) => {
+  if (!context.user) {
+    throw new Error("Unauthorized");
+  }
+
+  const intake = await prisma.intake.findUnique({
+    where: {
+      id: id,
+    },
+    select: {
+      id: true,
+      userId: true,
+      appliedOffer: true,
+      pricePerMin: true,
+      requestType: true,
+      astrologerId: true,
+    },
+  });
+
+  if (!intake) {
+    throw new Error("Intake not found");
+  }
+
+  // Verify that the intake belongs to the logged-in user
+  if (intake.userId !== context.user.id) {
+    throw new Error("Unauthorized access to intake");
+  }
+
+  return intake;
+},
     getAstrologerById: async (_, { id }, context) => {
       try {
         if (!context.user) {

@@ -2024,6 +2024,15 @@ module.exports = gql`
     tag: String!
   }
 
+  type IntakeAppliedOffer {
+  id: ID!
+  userId: String!
+  appliedOffer: String
+  pricePerMin: Float
+  requestType: String
+  astrologerId: String
+}
+
   type Query {
     # puja services
     pujaServices: [PujaService!]!
@@ -2172,6 +2181,8 @@ module.exports = gql`
     getMyLiveInteractionHistory(
       searchInput: MyLiveInteractionHistorySearchInput
     ): MyLiveInteractionHistoryResponse!
+
+    getIntakeAppliedOffer(id: String!): IntakeAppliedOffer!
   }
 
   type Mutation {
