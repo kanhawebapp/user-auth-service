@@ -5508,6 +5508,7 @@ module.exports = {
         const avgRating = await prisma.review.aggregate({
           where: {
             astrologerId: astro_id,
+            isFlagged: true,
           },
           _avg: {
             rating: true,
