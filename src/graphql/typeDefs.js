@@ -206,9 +206,10 @@ module.exports = gql`
   }
 
   type RechargePackResponse {
-    data: [RechargePack!]!
-    totalCount: Int!
-  }
+  isFirstRecharge: Boolean!
+  data: [RechargePack!]!
+  totalCount: Int!
+}
   # -----------------------------------------
   # End recharge pack section
   # -----------------------------------------

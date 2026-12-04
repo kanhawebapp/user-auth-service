@@ -810,75 +810,70 @@ module.exports = {
     },
 
     getRechargePacks: async (_, __, context) => {
-      const { user } = context;
+  const { user, prisma } = context;
 
-      let where = {
-        isActive: true,
-      };
+  let where = {
+    isActive: true,
+  };
 
-      let purchasedPackIds = [];
+  let purchasedPackIds = [];
 
-      if (user?.id) {
-        // 1. Get all successful payments made by the user
-        const rechargePayments = await prisma.payment.findMany({
-          where: {
-            userId: user.id,
-            status: "SUCCESS",
+  if (user?.id) {
+    const rechargePayments = await prisma.payment.findMany({
+      where: {
+        userId: user.id,
+        status: "SUCCESS",
+      },
+      select: {
+        rechargePackId: true,
+      },
+    });
+
+    purchasedPackIds = [
+      ...new Set(
+        rechargePayments
+          .map((payment) => payment.rechargePackId)
+          .filter(Boolean),
+      ),
+    ];
+
+    where = {
+      isActive: true,
+      NOT: {
+        AND: [
+          {
+            hideAfterFirstRecharge: true,
           },
-          select: {
-            rechargePackId: true,
+          {
+            id: {
+              in: purchasedPackIds,
+            },
           },
-        });
+        ],
+      },
+    };
+  }
 
-        // 2. Extract unique purchased recharge pack IDs
-        // Ignore null or undefined rechargePackId values
-        purchasedPackIds = [
-          ...new Set(
-            rechargePayments
-              .map((payment) => payment.rechargePackId)
-              .filter(Boolean),
-          ),
-        ];
-
-        // 3. Preserve existing pack visibility behavior
-        where = {
-          isActive: true,
-          NOT: {
-            AND: [
-              {
-                hideAfterFirstRecharge: true,
-              },
-              {
-                id: {
-                  in: purchasedPackIds,
-                },
-              },
-            ],
-          },
-        };
-      }
-
-      // 4. Fetch active recharge packs
-      const packs = await prisma.rechargePack.findMany({
-        where,
-        orderBy: {
-          price: "asc",
-        },
-      });
-
-      // 5. Set isFirstTimeOfferUsed separately for each pack
-      const data = packs.map((pack) => ({
-        ...pack,
-        isFirstTimeOfferUsed:
-          pack.isFirstTimeOffer === true && purchasedPackIds.includes(pack.id),
-      }));
-
-      // 6. Return the response
-      return {
-        data,
-        totalCount: data.length,
-      };
+  const packs = await prisma.rechargePack.findMany({
+    where,
+    orderBy: {
+      price: "asc",
     },
+  });
+
+  const data = packs.map((pack) => ({
+    ...pack,
+    isFirstTimeOfferUsed:
+      pack.isFirstTimeOffer === true &&
+      purchasedPackIds.includes(pack.id),
+  }));
+
+  return {
+    isFirstRecharge: purchasedPackIds.length === 0,
+    data,
+    totalCount: data.length,
+  };
+},
     getActiveSkills: async () => {
       return prisma.skill.findMany({
         where: {
