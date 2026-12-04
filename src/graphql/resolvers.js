@@ -980,18 +980,20 @@ module.exports = {
       return user;
     },
   
-    getIntakeAppliedOffer: async (_, { id }, context) => {
-  if (!context.user) {
+    getIntakeAppliedOffer: async (_, { roomId }, { prisma, user }) => {
+  if (!user) {
     throw new Error("Unauthorized");
   }
 
-  const intake = await prisma.intake.findUnique({
+  const intake = await prisma.intake.findFirst({
     where: {
-      id: id,
+      chatId: roomId,
+      userId: user.id,
     },
     select: {
       id: true,
       userId: true,
+      chatId: true,
       appliedOffer: true,
       pricePerMin: true,
       requestType: true,
@@ -1001,11 +1003,6 @@ module.exports = {
 
   if (!intake) {
     throw new Error("Intake not found");
-  }
-
-  // Verify that the intake belongs to the logged-in user
-  if (intake.userId !== context.user.id) {
-    throw new Error("Unauthorized access to intake");
   }
 
   return intake;

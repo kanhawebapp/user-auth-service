@@ -2027,6 +2027,7 @@ module.exports = gql`
   type IntakeAppliedOffer {
   id: ID!
   userId: String!
+  chatId: String
   appliedOffer: String
   pricePerMin: Float
   requestType: String
@@ -2182,7 +2183,7 @@ module.exports = gql`
       searchInput: MyLiveInteractionHistorySearchInput
     ): MyLiveInteractionHistoryResponse!
 
-    getIntakeAppliedOffer(id: String!): IntakeAppliedOffer!
+     getIntakeAppliedOffer(roomId: String!): IntakeAppliedOffer!
   }
 
   type Mutation {
