@@ -809,7 +809,7 @@ module.exports = {
       }
     },
 
-    getRechargePacks: async (_, __, context) => {
+ getRechargePacks: async (_, __, context) => {
   const { user, prisma } = context;
 
   let where = {
@@ -841,14 +841,8 @@ module.exports = {
       isActive: true,
       NOT: {
         AND: [
-          {
-            hideAfterFirstRecharge: true,
-          },
-          {
-            id: {
-              in: purchasedPackIds,
-            },
-          },
+          { hideAfterFirstRecharge: true },
+          { id: { in: purchasedPackIds } },
         ],
       },
     };
@@ -869,7 +863,6 @@ module.exports = {
   }));
 
   return {
-    isFirstRecharge: purchasedPackIds.length === 0,
     data,
     totalCount: data.length,
   };
