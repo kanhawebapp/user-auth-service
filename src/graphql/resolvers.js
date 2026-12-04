@@ -5039,6 +5039,7 @@ module.exports = {
 
       // Get pricing config
       const pricingConfig = await prisma.pricingConfig.findFirst();
+      console.log("pricingConfig----------:",pricingConfig);
 
       // Get or create user offer usage
       let userOfferUsage = await prisma.userOfferUsage.findUnique({
