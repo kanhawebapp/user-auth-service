@@ -988,7 +988,7 @@ module.exports = {
   const intake = await prisma.intake.findFirst({
     where: {
       chatId: roomId,
-      userId: user.id,
+      
     },
     select: {
       id: true,
