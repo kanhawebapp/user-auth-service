@@ -979,34 +979,43 @@ module.exports = {
 
       return user;
     },
-  
-    getIntakeAppliedOffer: async (_, { roomId }, { prisma, user }) => {
-  if (!user) {
-    throw new Error("Unauthorized");
-  }
+    getIntakeAppliedOffer: async (_, { roomId }, context) => {
+      if (!context.user) {
+        throw new Error("Unauthorized");
+      }
 
-  const intake = await prisma.intake.findFirst({
-    where: {
-      chatId: roomId,
-      
+      const intake = await prisma.intake.findFirst({
+        where: {
+          chatId: roomId,
+        },
+        select: {
+          id: true,
+          userId: true,
+          chatId: true,
+          appliedOffer: true,
+          pricePerMin: true,
+          requestType: true,
+          astrologerId: true,
+        },
+      });
+
+      if (!intake) {
+        throw new Error("Intake not found");
+      }
+
+      // Verify that the logged-in user owns this intake.
+      if (intake.userId !== context.user.id) {
+        throw new Error("Unauthorized access to intake");
+      }
+
+      console.log("Intake applied offer:", {
+        roomId,
+        appliedOffer: intake.appliedOffer,
+        pricePerMin: intake.pricePerMin,
+      });
+
+      return intake;
     },
-    select: {
-      id: true,
-      userId: true,
-      chatId: true,
-      appliedOffer: true,
-      pricePerMin: true,
-      requestType: true,
-      astrologerId: true,
-    },
-  });
-
-  if (!intake) {
-    throw new Error("Intake not found");
-  }
-
-  return intake;
-},
     getAstrologerById: async (_, { id }, context) => {
       try {
         if (!context.user) {
@@ -4864,7 +4873,15 @@ module.exports = {
 
     authWithOtp: async (
       _,
-      { countryCode, mobile, otp, source, playerId,andriodVersion,deviceName, },
+      {
+        countryCode,
+        mobile,
+        otp,
+        source,
+        playerId,
+        andriodVersion,
+        deviceName,
+      },
       { res },
     ) => {
       try {
@@ -4873,7 +4890,15 @@ module.exports = {
         if (!otp) throw new Error("OTP required");
 
         const { accessToken, refreshToken, user, isNewUser, hasName } =
-          await verifyOTPService(countryCode, mobile, otp, source, playerId, andriodVersion, deviceName);
+          await verifyOTPService(
+            countryCode,
+            mobile,
+            otp,
+            source,
+            playerId,
+            andriodVersion,
+            deviceName,
+          );
 
         if (res?.setHeader) {
           res.cookie("accessToken", accessToken, {
@@ -5067,7 +5092,7 @@ module.exports = {
 
       // Get pricing config
       const pricingConfig = await prisma.pricingConfig.findFirst();
-      console.log("pricingConfig----------:",pricingConfig);
+      console.log("pricingConfig----------:", pricingConfig);
 
       // Get or create user offer usage
       let userOfferUsage = await prisma.userOfferUsage.findUnique({
@@ -5134,7 +5159,7 @@ module.exports = {
 
       let pricePerMin = Number(pricing.price);
       let appliedOffer = "NORMAL";
-      let chatTime=60;
+      let chatTime = 60;
 
       const requestType =
         input.requestType.toUpperCase() === "CALL" ? "CALL" : "CHAT";
@@ -5153,8 +5178,13 @@ module.exports = {
             : Number(pricingConfig.firstChatPrice);
 
         appliedOffer = "FIRST_TIME_OFFER";
-        chatTime=pricingConfig.firstTime;
-        console.log("first offer",appliedOffer,pricePerMin,pricingConfig.firstTime);
+        chatTime = pricingConfig.firstTime;
+        console.log(
+          "first offer",
+          appliedOffer,
+          pricePerMin,
+          pricingConfig.firstTime,
+        );
       } else if (
         pricingConfig?.isSecondOfferEnabled &&
         !userOfferUsage.secondOfferUsedAt
@@ -5165,8 +5195,13 @@ module.exports = {
             : Number(pricingConfig.secondChatPrice);
 
         appliedOffer = "SECOND_TIME_OFFER";
-        chatTime=pricingConfig.secondTime;
-        console.log("SECOND_TIME_OFFER",appliedOffer,pricePerMin,pricingConfig.secondTime);
+        chatTime = pricingConfig.secondTime;
+        console.log(
+          "SECOND_TIME_OFFER",
+          appliedOffer,
+          pricePerMin,
+          pricingConfig.secondTime,
+        );
       } else if (pricingConfig?.isGlobalOfferEnabled) {
         pricePerMin =
           requestType === "CALL"
@@ -5174,8 +5209,13 @@ module.exports = {
             : Number(pricingConfig.globalChatPrice);
 
         appliedOffer = "GLOBAL_OFFER";
-         chatTime=pricingConfig.globalTime;
-        console.log("GLOBAL_OFFER",appliedOffer,pricePerMin,pricingConfig.globalTime);
+        chatTime = pricingConfig.globalTime;
+        console.log(
+          "GLOBAL_OFFER",
+          appliedOffer,
+          pricePerMin,
+          pricingConfig.globalTime,
+        );
       } else if (
         activeOffer?.offer &&
         activeOffer.offer.isActive &&
@@ -5185,47 +5225,58 @@ module.exports = {
         chatTime = Math.floor(walletBalance / pricePerMin);
         appliedOffer =
           activeOffer.offer.offerName || "ASTROLOGER_SPECIAL_OFFER";
-          console.log("GLOBAL_OFFER",appliedOffer,pricePerMin);
-
+        console.log("GLOBAL_OFFER", appliedOffer, pricePerMin);
       } else {
         pricePerMin = Number(pricing.price);
 
         appliedOffer = "NORMAL";
         chatTime = Math.floor(walletBalance / pricePerMin);
-        console.log("NORMAL",pricePerMin);
+        console.log("NORMAL", pricePerMin);
       }
-      console.log("applytime--------",chatTime);
+      console.log("applytime--------", chatTime);
 
-      if((appliedOffer != "FIRST_TIME_OFFER") && (appliedOffer != "SECOND_TIME_OFFER")){
+      if (
+        appliedOffer != "FIRST_TIME_OFFER" &&
+        appliedOffer != "SECOND_TIME_OFFER"
+      ) {
         if (chatTime < 5 && pricePerMin != 0) {
-        throw new Error(
-          "A minimum balance sufficient for at least 5 minutes is required. Recharge Now !",
-        );
-      }
-      }
-
-       if((appliedOffer == "FIRST_TIME_OFFER") ){
-        if ((Math.floor(walletBalance / pricePerMin)) < chatTime && pricePerMin != 0) {
-        throw new Error(
-          `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
-        );
-      }
+          throw new Error(
+            "A minimum balance sufficient for at least 5 minutes is required. Recharge Now !",
+          );
+        }
       }
 
-      if((appliedOffer == "SECOND_TIME_OFFER") ){
-        if ((Math.floor(walletBalance / pricePerMin)) < chatTime && pricePerMin != 0) {
-        throw new Error(
-          `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
-        );
-      }
+      if (appliedOffer == "FIRST_TIME_OFFER") {
+        if (
+          Math.floor(walletBalance / pricePerMin) < chatTime &&
+          pricePerMin != 0
+        ) {
+          throw new Error(
+            `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+          );
+        }
       }
 
-      if((appliedOffer == "GLOBAL_OFFER") ){
-        if ((Math.floor(walletBalance / pricePerMin)) < chatTime && pricePerMin != 0) {
-        throw new Error(
-          `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
-        );
+      if (appliedOffer == "SECOND_TIME_OFFER") {
+        if (
+          Math.floor(walletBalance / pricePerMin) < chatTime &&
+          pricePerMin != 0
+        ) {
+          throw new Error(
+            `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+          );
+        }
       }
+
+      if (appliedOffer == "GLOBAL_OFFER") {
+        if (
+          Math.floor(walletBalance / pricePerMin) < chatTime &&
+          pricePerMin != 0
+        ) {
+          throw new Error(
+            `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+          );
+        }
       }
 
       //let chatTime = 0;
@@ -7334,22 +7385,22 @@ module.exports = {
       }
     },
 
-createServiceBooking: async (_, { input }) => {
-  const service = await prisma.service.findUnique({
-    where: { id: input.serviceId },
-  });
+    createServiceBooking: async (_, { input }) => {
+      const service = await prisma.service.findUnique({
+        where: { id: input.serviceId },
+      });
 
-  if (!service) {
-    throw new Error("Service not found");
-  }
+      if (!service) {
+        throw new Error("Service not found");
+      }
 
-  return prisma.serviceBooking.create({
-    data: {
-      ...input,
-      amount: null,
+      return prisma.serviceBooking.create({
+        data: {
+          ...input,
+          amount: null,
+        },
+      });
     },
-  });
-},
     updateBookingAstrologer: async (_, { bookingId, astrologerId }) => {
       // Check booking
       const booking = await prisma.serviceBooking.findUnique({
