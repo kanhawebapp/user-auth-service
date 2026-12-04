@@ -5105,6 +5105,7 @@ module.exports = {
 
       let pricePerMin = Number(pricing.price);
       let appliedOffer = "NORMAL";
+      let chatTime=60;
 
       const requestType =
         input.requestType.toUpperCase() === "CALL" ? "CALL" : "CHAT";
@@ -5123,6 +5124,8 @@ module.exports = {
             : Number(pricingConfig.firstChatPrice);
 
         appliedOffer = "FIRST_TIME_OFFER";
+        chatTime=pricingConfig.firstTime;
+        console.log("first offer",appliedOffer,pricePerMin,pricingConfig.firstTime);
       } else if (
         pricingConfig?.isSecondOfferEnabled &&
         !userOfferUsage.secondOfferUsedAt
@@ -5133,6 +5136,8 @@ module.exports = {
             : Number(pricingConfig.secondChatPrice);
 
         appliedOffer = "SECOND_TIME_OFFER";
+        chatTime=pricingConfig.secondTime;
+        console.log("SECOND_TIME_OFFER",appliedOffer,pricePerMin,pricingConfig.secondTime);
       } else if (pricingConfig?.isGlobalOfferEnabled) {
         pricePerMin =
           requestType === "CALL"
@@ -5140,36 +5145,76 @@ module.exports = {
             : Number(pricingConfig.globalChatPrice);
 
         appliedOffer = "GLOBAL_OFFER";
+         chatTime=pricingConfig.globalTime;
+        console.log("GLOBAL_OFFER",appliedOffer,pricePerMin,pricingConfig.globalTime);
       } else if (
         activeOffer?.offer &&
         activeOffer.offer.isActive &&
         Number(activeOffer.offer.price) >= 0
       ) {
         pricePerMin = Number(activeOffer.offer.price);
+        chatTime = Math.floor(walletBalance / pricePerMin);
         appliedOffer =
           activeOffer.offer.offerName || "ASTROLOGER_SPECIAL_OFFER";
+          console.log("GLOBAL_OFFER",appliedOffer,pricePerMin);
+
       } else {
         pricePerMin = Number(pricing.price);
 
         appliedOffer = "NORMAL";
-      }
-
-      let chatTime = 0;
-      if (pricePerMin == 0) {
-        chatTime = 3;
-      } else {
         chatTime = Math.floor(walletBalance / pricePerMin);
+        console.log("NORMAL",pricePerMin);
       }
+      console.log("applytime--------",chatTime);
 
-      if (chatTime <= 0 && pricePerMin != 0) {
-        throw new Error("Insufficient balance");
-      }
-
-      if (chatTime < 5 && pricePerMin != 0) {
+      if((appliedOffer != "FIRST_TIME_OFFER") && (appliedOffer != "SECOND_TIME_OFFER")){
+        if (chatTime < 5 && pricePerMin != 0) {
         throw new Error(
           "A minimum balance sufficient for at least 5 minutes is required. Recharge Now !",
         );
       }
+      }
+
+       if((appliedOffer == "FIRST_TIME_OFFER") ){
+        if ((Math.floor(walletBalance / pricePerMin)) < chatTime && pricePerMin != 0) {
+        throw new Error(
+          `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+        );
+      }
+      }
+
+      if((appliedOffer == "SECOND_TIME_OFFER") ){
+        if ((Math.floor(walletBalance / pricePerMin)) < chatTime && pricePerMin != 0) {
+        throw new Error(
+          `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+        );
+      }
+      }
+
+      if((appliedOffer == "GLOBAL_OFFER") ){
+        if ((Math.floor(walletBalance / pricePerMin)) < chatTime && pricePerMin != 0) {
+        throw new Error(
+          `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+        );
+      }
+      }
+
+      //let chatTime = 0;
+      // if (pricePerMin == 0) {
+      //   chatTime = 3;
+      // } else {
+      //   chatTime = Math.floor(walletBalance / pricePerMin);
+      // }
+
+      // if (chatTime <= 0 && pricePerMin != 0) {
+      //   throw new Error("Insufficient balance");
+      // }
+
+      // if (chatTime < 5 && pricePerMin != 0) {
+      //   throw new Error(
+      //     "A minimum balance sufficient for at least 5 minutes is required. Recharge Now !",
+      //   );
+      // }
 
       const intake = await prisma.intake.create({
         data: {
