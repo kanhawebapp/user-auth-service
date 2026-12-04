@@ -812,6 +812,10 @@ module.exports = {
  getRechargePacks: async (_, __, context) => {
   const { user, prisma } = context;
 
+  if (!prisma) {
+    throw new Error("Prisma client is missing from GraphQL context");
+  }
+
   let where = {
     isActive: true,
   };
@@ -833,7 +837,7 @@ module.exports = {
       ...new Set(
         rechargePayments
           .map((payment) => payment.rechargePackId)
-          .filter(Boolean),
+          .filter(Boolean)
       ),
     ];
 
