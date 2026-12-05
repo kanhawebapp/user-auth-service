@@ -47,6 +47,7 @@ async function logEvent({ userId, action, details }) {
   }
 }
 
+
 const getAstrologerList = async (searchInput = {}, userId = null) => {
   const { query, sortField, sortOrder, category, type } = searchInput;
 
@@ -66,17 +67,19 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   // STEP 2: SORTING
   // Priority:
   // 1. Online astrologers first
-  // 2. Requested rating / experience sorting
-  // 3. Stable ordering
+  // 2. Higher rank first
+  // 3. Call-active astrologers first
+  // 4. Chat-active astrologers first
+  // 5. Requested rating / experience sorting
+  // 6. Stable ordering
   // =====================================================
+
   const normalizedSortField = String(sortField || "")
     .trim()
     .toUpperCase();
 
   const normalizedSortOrder =
-    String(sortOrder || "DESC")
-      .trim()
-      .toUpperCase() === "ASC"
+    String(sortOrder || "DESC").trim().toUpperCase() === "ASC"
       ? "asc"
       : "desc";
 
@@ -88,10 +91,27 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   const secondarySortField = sortMap[normalizedSortField];
 
   const orderBy = [
+    // 1. Online astrologers first
     {
       isOnline: "desc",
     },
 
+    // 2. Higher rank first
+    {
+      rank: "desc",
+    },
+
+    // 3. Call-active astrologers first
+    {
+      isCallActive: "desc",
+    },
+
+    // 4. Chat-active astrologers first
+    {
+      isChatActive: "desc",
+    },
+
+    // 5. Requested sorting
     secondarySortField
       ? {
           [secondarySortField]: normalizedSortOrder,
@@ -100,6 +120,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
           createdAt: "desc",
         },
 
+    // 6. Stable ordering
     {
       id: "asc",
     },
@@ -211,9 +232,6 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
 
   // =====================================================
   // STEP 7: USER OFFER USAGE
-  //
-  // Auth API: Fetch usage using authenticated userId.
-  // Public API: No userId, so usage remains null.
   // =====================================================
   const usage = userId
     ? await prisma.userOfferUsage.findUnique({
@@ -267,17 +285,13 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
 
           let appliedOffer = null;
 
-          // ---------------------------------------------
           // 1. SPECIAL OFFER
-          // ---------------------------------------------
           if (specialOffer) {
             finalPrice = specialOffer.price;
             appliedOffer = specialOffer.offerName;
           }
 
-          // ---------------------------------------------
           // 2. FIRST OFFER
-          // ---------------------------------------------
           else if (pricingConfig?.isFirstOfferEnabled && !usage?.usedFirst) {
             finalPrice =
               p.type === "CHAT"
@@ -287,9 +301,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
             appliedOffer = "FIRST_TIME_OFFER";
           }
 
-          // ---------------------------------------------
           // 3. SECOND OFFER
-          // ---------------------------------------------
           else if (
             pricingConfig?.isSecondOfferEnabled &&
             usage?.usedFirst &&
@@ -303,9 +315,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
             appliedOffer = "SECOND_TIME_OFFER";
           }
 
-          // ---------------------------------------------
           // 4. GLOBAL OFFER
-          // ---------------------------------------------
           else if (pricingConfig?.isGlobalOfferEnabled) {
             finalPrice =
               p.type === "CHAT"
@@ -339,6 +349,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
       profilePic: astro.profilePic,
 
       name: astro.name,
+
       rank: astro.rank,
 
       tags: astro.tags,
@@ -394,6 +405,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     totalPages: Math.ceil(totalCount / limitNumber),
   };
 };
+
 
 module.exports = {
   JSON: GraphQLJSON,
