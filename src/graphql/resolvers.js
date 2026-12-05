@@ -47,8 +47,6 @@ async function logEvent({ userId, action, details }) {
   }
 }
 
-
-
 const getAstrologerList = async (searchInput = {}, userId = null) => {
   const { query, sortField, sortOrder, category, type } = searchInput;
 
@@ -72,7 +70,9 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     .toUpperCase();
 
   const normalizedSortOrder =
-    String(sortOrder || "DESC").trim().toUpperCase() === "ASC"
+    String(sortOrder || "DESC")
+      .trim()
+      .toUpperCase() === "ASC"
       ? "asc"
       : "desc";
 
@@ -202,22 +202,13 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
       Boolean(b.isCallActive) || Boolean(b.isChatActive);
 
     if (aHasActiveService !== bHasActiveService) {
-      return (
-        Number(bHasActiveService) -
-        Number(aHasActiveService)
-      );
+      return Number(bHasActiveService) - Number(aHasActiveService);
     }
 
     // 3. Rank ascending; rank 0 is treated as lowest priority
-    const aRank =
-      Number(a.rank) > 0
-        ? Number(a.rank)
-        : Number.MAX_SAFE_INTEGER;
+    const aRank = Number(a.rank) > 0 ? Number(a.rank) : Number.MAX_SAFE_INTEGER;
 
-    const bRank =
-      Number(b.rank) > 0
-        ? Number(b.rank)
-        : Number.MAX_SAFE_INTEGER;
+    const bRank = Number(b.rank) > 0 ? Number(b.rank) : Number.MAX_SAFE_INTEGER;
 
     if (aRank !== bRank) {
       return aRank - bRank;
@@ -260,10 +251,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   // =====================================================
   // STEP 6: APPLY PAGINATION AFTER SORTING
   // =====================================================
-  const astrologers = sortedAstrologers.slice(
-    skip,
-    skip + limitNumber,
-  );
+  const astrologers = sortedAstrologers.slice(skip, skip + limitNumber);
 
   // =====================================================
   // STEP 7: ASTROLOGER IDS
@@ -335,10 +323,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
           }
 
           // 2. FIRST OFFER
-          else if (
-            pricingConfig?.isFirstOfferEnabled &&
-            !usage?.usedFirst
-          ) {
+          else if (pricingConfig?.isFirstOfferEnabled && !usage?.usedFirst) {
             finalPrice =
               p.type === "CHAT"
                 ? pricingConfig.firstChatPrice
@@ -424,9 +409,6 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     totalPages: Math.ceil(totalCount / limitNumber),
   };
 };
-
-
-
 
 module.exports = {
   JSON: GraphQLJSON,
@@ -842,7 +824,7 @@ module.exports = {
       }
     },
 
-  getRechargePacks: async (_, __, context) => {
+    getRechargePacks: async (_, __, context) => {
       const { user } = context;
 
       let where = {
@@ -1057,44 +1039,52 @@ module.exports = {
 
         const userId = context.user.id;
 
-        const [astro, pricingConfig, usage, activeOffer] = await Promise.all([
-          prisma.astrologer.findUnique({
-            where: { id },
-            include: {
-              pricing: {
-                where: {
-                  isActive: true,
+        const [astro, pricingConfig, usage, activeOffer, totalSessions] =
+          await Promise.all([
+            prisma.astrologer.findUnique({
+              where: { id },
+              include: {
+                pricing: {
+                  where: {
+                    isActive: true,
+                  },
+                },
+                reviews: {
+                  where: {
+                    isFlagged: true,
+                  },
+                  orderBy: {
+                    createdAt: "desc",
+                  },
                 },
               },
-              reviews: {
-                where: {
-                  isFlagged: true,
-                },
-                orderBy: {
-                  createdAt: "desc",
-                },
+            }),
+
+            prisma.pricingConfig.findFirst(),
+
+            prisma.userOfferUsage.findUnique({
+              where: {
+                userId,
               },
-            },
-          }),
+            }),
 
-          prisma.pricingConfig.findFirst(),
+            prisma.astrologerOffer.findFirst({
+              where: {
+                astrologerId: id,
+                isActive: true,
+              },
+              include: {
+                offer: true,
+              },
+            }),
 
-          prisma.userOfferUsage.findUnique({
-            where: {
-              userId,
-            },
-          }),
-
-          prisma.astrologerOffer.findFirst({
-            where: {
-              astrologerId: id,
-              isActive: true,
-            },
-            include: {
-              offer: true,
-            },
-          }),
-        ]);
+            // Total sessions for this astrologer
+            prisma.session.count({
+              where: {
+                astrologerId: id,
+              },
+            }),
+          ]);
 
         if (!astro) {
           throw new Error("Astrologer not found");
@@ -1121,6 +1111,9 @@ module.exports = {
           isChatActive: astro.isChatActive,
           isCallActive: astro.isCallActive,
           isLiveActive: astro.isLiveActive,
+
+          // Total sessions
+          totalSessions,
 
           activeOffer: specialOffer
             ? {
@@ -1178,14 +1171,11 @@ module.exports = {
             return {
               id: p.id,
               type: p.type,
-
               price: finalPrice,
               originalPrice: p.price,
               offerPrice: p.offerPrice ?? null,
-
               commissionPercent: p.commissionPercent,
               appliedOffer,
-
               isActive: p.isActive,
             };
           }),

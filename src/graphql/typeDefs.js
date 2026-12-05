@@ -116,6 +116,7 @@ module.exports = gql`
     pricing: [AstrologerPricing]
     rank: Int
     reviews: [Review]
+    totalSessions: Int
   }
 
   input AstrologerSearchInput {
