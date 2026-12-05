@@ -206,9 +206,11 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     }
 
     // 3. Rank ascending; rank 0 is treated as lowest priority
-    const aRank = Number(a.rank) > 0 ? Number(a.rank) : Number.MAX_SAFE_INTEGER;
+    const aRank =
+      Number(a.rank) > 0 ? Number(a.rank) : Number.MAX_SAFE_INTEGER;
 
-    const bRank = Number(b.rank) > 0 ? Number(b.rank) : Number.MAX_SAFE_INTEGER;
+    const bRank =
+      Number(b.rank) > 0 ? Number(b.rank) : Number.MAX_SAFE_INTEGER;
 
     if (aRank !== bRank) {
       return aRank - bRank;
@@ -259,12 +261,41 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   const astrologerIds = astrologers.map((astro) => astro.id);
 
   // =====================================================
-  // STEP 8: PRICING CONFIG
+  // STEP 8: TOTAL SESSIONS COUNT FOR EACH ASTROLOGER
+  // =====================================================
+  let sessionCounts = [];
+
+  if (astrologerIds.length > 0) {
+    sessionCounts = await prisma.session.groupBy({
+      by: ["astrologerId"],
+
+      where: {
+        astrologerId: {
+          in: astrologerIds,
+        },
+      },
+
+      _count: {
+        id: true,
+      },
+    });
+  }
+
+  // Create astrologer-wise session count map
+  const sessionCountMap = new Map(
+    sessionCounts.map((item) => [
+      item.astrologerId,
+      item._count.id,
+    ]),
+  );
+
+  // =====================================================
+  // STEP 9: PRICING CONFIG
   // =====================================================
   const pricingConfig = await prisma.pricingConfig.findFirst();
 
   // =====================================================
-  // STEP 9: USER OFFER USAGE
+  // STEP 10: USER OFFER USAGE
   // =====================================================
   const usage = userId
     ? await prisma.userOfferUsage.findUnique({
@@ -275,7 +306,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     : null;
 
   // =====================================================
-  // STEP 10: ASTROLOGER OFFERS
+  // STEP 11: ASTROLOGER OFFERS
   // =====================================================
   let activeOffers = [];
 
@@ -295,7 +326,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   }
 
   // =====================================================
-  // STEP 11: OFFER MAP
+  // STEP 12: OFFER MAP
   // =====================================================
   const offerMap = new Map();
 
@@ -306,7 +337,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   }
 
   // =====================================================
-  // STEP 12: MAP ASTROLOGERS
+  // STEP 13: MAP ASTROLOGERS
   // =====================================================
   const data = astrologers.map((astro) => {
     const specialOffer = offerMap.get(astro.id);
@@ -377,6 +408,10 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
       displayName: astro.displayName,
       experience: astro.experience,
       rating: !astro.rating ? 4.3 : astro.rating,
+
+      // Total sessions for this astrologer
+      totalSessions: sessionCountMap.get(astro.id) || 0,
+
       skills: astro.skills,
       problems: astro.problems,
       languages: astro.languages,
@@ -400,7 +435,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   });
 
   // =====================================================
-  // STEP 13: RESPONSE
+  // STEP 14: RESPONSE
   // =====================================================
   return {
     data,
