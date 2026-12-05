@@ -48,6 +48,7 @@ async function logEvent({ userId, action, details }) {
 }
 
 
+
 const getAstrologerList = async (searchInput = {}, userId = null) => {
   const { query, sortField, sortOrder, category, type } = searchInput;
 
@@ -67,11 +68,12 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   // STEP 2: SORTING
   // Priority:
   // 1. Online astrologers first
-  // 2. Higher rank first
-  // 3. Call-active astrologers first
-  // 4. Chat-active astrologers first
-  // 5. Requested rating / experience sorting
-  // 6. Stable ordering
+  // 2. Online astrologers with at least one active service first
+  // 3. Rank ascending (1, 2, 3, 4)
+  // 4. Call-active astrologers first
+  // 5. Chat-active astrologers first
+  // 6. Requested rating / experience sorting
+  // 7. Stable ordering
   // =====================================================
 
   const normalizedSortField = String(sortField || "")
@@ -96,22 +98,20 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
       isOnline: "desc",
     },
 
-    // 2. Higher rank first
-    {
-      rank: "desc",
-    },
-
-    // 3. Call-active astrologers first
+    // 2. Online astrologers with chat or call active first
     {
       isCallActive: "desc",
     },
-
-    // 4. Chat-active astrologers first
     {
       isChatActive: "desc",
     },
 
-    // 5. Requested sorting
+    // 3. Rank ascending (1, 2, 3, 4)
+    {
+      rank: "asc",
+    },
+
+    // 4. Requested sorting
     secondarySortField
       ? {
           [secondarySortField]: normalizedSortOrder,
@@ -120,7 +120,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
           createdAt: "desc",
         },
 
-    // 6. Stable ordering
+    // 5. Stable ordering
     {
       id: "asc",
     },
@@ -327,17 +327,11 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
 
           return {
             type: p.type,
-
             price: finalPrice,
-
             originalPrice: p.price,
-
             offerPrice: p.offerPrice ?? null,
-
             appliedOffer,
-
             commissionPercent: p.commissionPercent,
-
             isActive: p.isActive,
           };
         })
@@ -345,45 +339,27 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
 
     return {
       id: astro.id,
-
       profilePic: astro.profilePic,
-
       name: astro.name,
-
       rank: astro.rank,
-
       tags: astro.tags,
-
       displayName: astro.displayName,
-
       experience: astro.experience,
-
       rating: !astro.rating ? 4.3 : astro.rating,
-
       skills: astro.skills,
-
       problems: astro.problems,
-
       languages: astro.languages,
-
       isBusy: astro.isBusy,
-
       isOnline: astro.isOnline,
-
       isChatActive: astro.isChatActive,
-
       isCallActive: astro.isCallActive,
-
       isLiveActive: astro.isLiveActive,
 
       activeOffer: specialOffer
         ? {
             id: specialOffer.id,
-
             offerName: specialOffer.offerName,
-
             price: specialOffer.price,
-
             description: specialOffer.description,
           }
         : null,
@@ -397,14 +373,13 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   // =====================================================
   return {
     data,
-
     totalCount,
-
     currentPage: pageNumber,
-
     totalPages: Math.ceil(totalCount / limitNumber),
   };
 };
+
+
 
 
 module.exports = {
