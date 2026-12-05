@@ -65,17 +65,8 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   const skip = (pageNumber - 1) * limitNumber;
 
   // =====================================================
-  // STEP 2: SORTING
-  // Priority:
-  // 1. Online astrologers first
-  // 2. Online astrologers with at least one active service first
-  // 3. Rank ascending (1, 2, 3, 4)
-  // 4. Call-active astrologers first
-  // 5. Chat-active astrologers first
-  // 6. Requested rating / experience sorting
-  // 7. Stable ordering
+  // STEP 2: SORTING CONFIGURATION
   // =====================================================
-
   const normalizedSortField = String(sortField || "")
     .trim()
     .toUpperCase();
@@ -91,40 +82,6 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   };
 
   const secondarySortField = sortMap[normalizedSortField];
-
-  const orderBy = [
-    // 1. Online astrologers first
-    {
-      isOnline: "desc",
-    },
-
-    // 2. Online astrologers with chat or call active first
-    {
-      isCallActive: "desc",
-    },
-    {
-      isChatActive: "desc",
-    },
-
-    // 3. Rank ascending (1, 2, 3, 4)
-    {
-      rank: "asc",
-    },
-
-    // 4. Requested sorting
-    secondarySortField
-      ? {
-          [secondarySortField]: normalizedSortOrder,
-        }
-      : {
-          createdAt: "desc",
-        },
-
-    // 5. Stable ordering
-    {
-      id: "asc",
-    },
-  ];
 
   // =====================================================
   // STEP 3: WHERE CONDITIONS
@@ -191,14 +148,11 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   };
 
   // =====================================================
-  // STEP 4: FETCH ASTROLOGERS AND COUNT
+  // STEP 4: FETCH ALL MATCHING ASTROLOGERS AND COUNT
   // =====================================================
-  const [astrologers, totalCount] = await Promise.all([
+  const [allAstrologers, totalCount] = await Promise.all([
     prisma.astrologer.findMany({
       where,
-      orderBy,
-      skip,
-      take: limitNumber,
 
       include: {
         pricing: {
@@ -221,17 +175,108 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   ]);
 
   // =====================================================
-  // STEP 5: ASTROLOGER IDS
+  // STEP 5: CUSTOM SORTING
+  //
+  // Priority:
+  // 1. Online first
+  // 2. At least one active service first
+  // 3. Positive rank ascending
+  // 4. Rank 0 at the bottom
+  // 5. Call active first
+  // 6. Chat active first
+  // 7. Requested rating / experience
+  // 8. Created date descending
+  // 9. ID ascending
+  // =====================================================
+  const sortedAstrologers = allAstrologers.sort((a, b) => {
+    // 1. Online astrologers first
+    if (a.isOnline !== b.isOnline) {
+      return Number(b.isOnline) - Number(a.isOnline);
+    }
+
+    // 2. Astrologers with at least one active service first
+    const aHasActiveService =
+      Boolean(a.isCallActive) || Boolean(a.isChatActive);
+
+    const bHasActiveService =
+      Boolean(b.isCallActive) || Boolean(b.isChatActive);
+
+    if (aHasActiveService !== bHasActiveService) {
+      return (
+        Number(bHasActiveService) -
+        Number(aHasActiveService)
+      );
+    }
+
+    // 3. Rank ascending; rank 0 is treated as lowest priority
+    const aRank =
+      Number(a.rank) > 0
+        ? Number(a.rank)
+        : Number.MAX_SAFE_INTEGER;
+
+    const bRank =
+      Number(b.rank) > 0
+        ? Number(b.rank)
+        : Number.MAX_SAFE_INTEGER;
+
+    if (aRank !== bRank) {
+      return aRank - bRank;
+    }
+
+    // 4. Call active first
+    if (a.isCallActive !== b.isCallActive) {
+      return Number(b.isCallActive) - Number(a.isCallActive);
+    }
+
+    // 5. Chat active first
+    if (a.isChatActive !== b.isChatActive) {
+      return Number(b.isChatActive) - Number(a.isChatActive);
+    }
+
+    // 6. Requested rating / experience sorting
+    if (secondarySortField) {
+      const aValue = Number(a[secondarySortField] ?? 0);
+      const bValue = Number(b[secondarySortField] ?? 0);
+
+      if (aValue !== bValue) {
+        return normalizedSortOrder === "asc"
+          ? aValue - bValue
+          : bValue - aValue;
+      }
+    }
+
+    // 7. Default createdAt descending
+    const aDate = new Date(a.createdAt || 0).getTime();
+    const bDate = new Date(b.createdAt || 0).getTime();
+
+    if (aDate !== bDate) {
+      return bDate - aDate;
+    }
+
+    // 8. Stable ordering
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  // =====================================================
+  // STEP 6: APPLY PAGINATION AFTER SORTING
+  // =====================================================
+  const astrologers = sortedAstrologers.slice(
+    skip,
+    skip + limitNumber,
+  );
+
+  // =====================================================
+  // STEP 7: ASTROLOGER IDS
   // =====================================================
   const astrologerIds = astrologers.map((astro) => astro.id);
 
   // =====================================================
-  // STEP 6: PRICING CONFIG
+  // STEP 8: PRICING CONFIG
   // =====================================================
   const pricingConfig = await prisma.pricingConfig.findFirst();
 
   // =====================================================
-  // STEP 7: USER OFFER USAGE
+  // STEP 9: USER OFFER USAGE
   // =====================================================
   const usage = userId
     ? await prisma.userOfferUsage.findUnique({
@@ -242,7 +287,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     : null;
 
   // =====================================================
-  // STEP 8: ASTROLOGER OFFERS
+  // STEP 10: ASTROLOGER OFFERS
   // =====================================================
   let activeOffers = [];
 
@@ -252,7 +297,6 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
         astrologerId: {
           in: astrologerIds,
         },
-
         isActive: true,
       },
 
@@ -263,7 +307,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   }
 
   // =====================================================
-  // STEP 9: OFFER MAP
+  // STEP 11: OFFER MAP
   // =====================================================
   const offerMap = new Map();
 
@@ -274,7 +318,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   }
 
   // =====================================================
-  // STEP 10: MAP ASTROLOGERS
+  // STEP 12: MAP ASTROLOGERS
   // =====================================================
   const data = astrologers.map((astro) => {
     const specialOffer = offerMap.get(astro.id);
@@ -282,7 +326,6 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     const pricing = Array.isArray(astro.pricing)
       ? astro.pricing.map((p) => {
           let finalPrice = p.price;
-
           let appliedOffer = null;
 
           // 1. SPECIAL OFFER
@@ -292,7 +335,10 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
           }
 
           // 2. FIRST OFFER
-          else if (pricingConfig?.isFirstOfferEnabled && !usage?.usedFirst) {
+          else if (
+            pricingConfig?.isFirstOfferEnabled &&
+            !usage?.usedFirst
+          ) {
             finalPrice =
               p.type === "CHAT"
                 ? pricingConfig.firstChatPrice
@@ -369,7 +415,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   });
 
   // =====================================================
-  // STEP 11: RESPONSE
+  // STEP 13: RESPONSE
   // =====================================================
   return {
     data,
