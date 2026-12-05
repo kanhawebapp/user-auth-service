@@ -360,7 +360,7 @@ module.exports = gql`
 
     sessionId: String
 
-    rating: Int!
+    rating: Float!
     comment: String
     reply: String
 
@@ -677,7 +677,7 @@ module.exports = gql`
     id: ID!
     userId: ID
     userName: String
-    rating: Int!
+    rating: Float!
     comment: String
     reply: String
     createdAt: String!
@@ -823,7 +823,7 @@ module.exports = gql`
     address: String
     content: String!
     image: String
-    rating: Int
+    rating: Float
     createdAt: String
     updatedAt: String
   }
@@ -1518,7 +1518,7 @@ module.exports = gql`
     userName: String!
     email: String
     title: String!
-    rating: Int!
+    rating: Float!
     comment: String!
     image: String
   }
@@ -1539,7 +1539,7 @@ module.exports = gql`
     userName: String!
     email: String
     title: String
-    rating: Int!
+    rating: Float!
     comment: String!
     image: String
     status: PujaReviewStatus!

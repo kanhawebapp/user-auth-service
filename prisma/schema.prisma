@@ -203,7 +203,7 @@ model Review {
   sessionId String?  @unique
   session   Session? @relation(fields: [sessionId], references: [id])
 
-  rating Int
+  rating Float
 
   comment String?
 
