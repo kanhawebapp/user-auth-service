@@ -2185,6 +2185,7 @@ module.exports = gql`
     ): MyLiveInteractionHistoryResponse!
 
      getIntakeAppliedOffer(roomId: String!): IntakeAppliedOffer!
+     getAstrologerProfile(id: ID!): Astrologer
   }
 
   type Mutation {

@@ -1066,6 +1066,136 @@ module.exports = {
 
       return intake;
     },
+    getAstrologerProfile: async (_, { id }) => {
+  try {
+    const [
+      astro,
+      pricingConfig,
+      activeOffer,
+      totalSessions,
+    ] = await Promise.all([
+      // Fetch astrologer profile
+      prisma.astrologer.findUnique({
+        where: {
+          id,
+        },
+        include: {
+          pricing: {
+            where: {
+              isActive: true,
+            },
+          },
+          reviews: {
+            where: {
+              isFlagged: true,
+            },
+            orderBy: {
+              createdAt: "desc",
+            },
+          },
+        },
+      }),
+
+      // Pricing configuration
+      prisma.pricingConfig.findFirst(),
+
+      // Active astrologer offer
+      prisma.astrologerOffer.findFirst({
+        where: {
+          astrologerId: id,
+          isActive: true,
+        },
+        include: {
+          offer: true,
+        },
+      }),
+
+      // Total sessions
+      prisma.session.count({
+        where: {
+          astrologerId: id,
+        },
+      }),
+    ]);
+
+    if (!astro) {
+      throw new Error("Astrologer not found");
+    }
+
+    const specialOffer = activeOffer?.offer ?? null;
+
+    return {
+      id: astro.id,
+      name: astro.name,
+      displayName: astro.displayName,
+      profilePic: astro.profilePic,
+      about: astro.about,
+
+      experience: astro.experience,
+      rating: astro.rating,
+
+      languages: astro.languages,
+      skills: astro.skills,
+      problems: astro.problems,
+
+      isBusy: astro.isBusy,
+      isOnline: astro.isOnline,
+      isChatActive: astro.isChatActive,
+      isCallActive: astro.isCallActive,
+      isLiveActive: astro.isLiveActive,
+
+      totalSessions,
+
+      // Active offer
+      activeOffer: specialOffer
+        ? {
+            id: specialOffer.id,
+            offerName: specialOffer.offerName,
+            price: specialOffer.price,
+            description: specialOffer.description,
+          }
+        : null,
+
+      // Pricing
+      pricing: astro.pricing.map((p) => {
+        let finalPrice = p.price;
+        let appliedOffer = null;
+
+        // 1. Special Offer
+        if (specialOffer) {
+          finalPrice = specialOffer.price;
+          appliedOffer = specialOffer.offerName;
+        }
+
+        // 2. Global Offer
+        else if (pricingConfig?.isGlobalOfferEnabled) {
+          finalPrice =
+            p.type === "CHAT"
+              ? pricingConfig.globalChatPrice
+              : pricingConfig.globalCallPrice;
+
+          appliedOffer = "GLOBAL_OFFER";
+        }
+
+        return {
+          id: p.id,
+          type: p.type,
+          price: finalPrice,
+          originalPrice: p.price,
+          offerPrice: p.offerPrice ?? null,
+          commissionPercent: p.commissionPercent,
+          appliedOffer,
+          isActive: p.isActive,
+        };
+      }),
+
+      reviews: astro.reviews,
+    };
+  } catch (error) {
+    console.error("getAstrologerProfile error:", error);
+    throw new Error(error.message);
+  }
+},
     getAstrologerById: async (_, { id }, context) => {
       try {
         if (!context.user) {
