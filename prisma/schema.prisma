@@ -157,7 +157,7 @@ model User {
   gender               Gender?
   birthDate            DateTime?
   birthTime            String?
-  birthPlace           String?
+   birthPlace           String?
   occupation           String?
   profileImage         String? 
   isActive             Boolean               @default(true)
@@ -185,6 +185,9 @@ model User {
   liveInteractionRequests LiveInteractionRequest[]
   playerId String?
 
+  andriodVersion  String?
+  deviceName      String?
+
   @@unique([countryCode, mobile])
 }
 
@@ -200,7 +203,7 @@ model Review {
   sessionId String?  @unique
   session   Session? @relation(fields: [sessionId], references: [id])
 
-  rating Int
+  rating Float
 
   comment String?
 
@@ -260,7 +263,7 @@ model Astrologer {
   displayName String
 
   refreshToken String? @db.Text
-
+rank Int @default(0)
   languages String[]
   skills    String[]
   problems  String[]
@@ -292,6 +295,11 @@ model Astrologer {
   isEligibleCall  Boolean @default(false)
   isEligibleVideo Boolean @default(false)
   isEligibleAudio Boolean @default(false)
+
+  isGlobalChat  Boolean @default(false)
+  isGlobalCall  Boolean @default(false)
+  //isGlobalLive         Boolean @default(false)
+  //isGlobalPromotional  Boolean @default(false)
 
   isCallActive Boolean @default(false)
   isChatActive Boolean @default(false)
@@ -602,10 +610,29 @@ model Service {
   image       String?
   description String?
   longText    String?
+  details     String?
+
+  // Service Content
+  highlights   Json?
+  benefits     Json?
+  duration     String?
+  mode         String?
+  bestFor      String?
+  practitioner String?
+  howItWorks   Json?
+  faqs         Json?
+  testimonials Json?
+
+  // SEO
+  seoTitle           String?
+  metaDescription    String?
+  primaryKeyword     String?
+  supportingKeywords String?
 
   price Float?
 
   categoryId String?
+  isActive Boolean @default(true)
 
   category           Category?           @relation(fields: [categoryId], references: [id])
   astrologerMappings ServiceAstrologer[]
@@ -1059,20 +1086,26 @@ model Notification {
   createdAt DateTime @default(now())
 }
 
+
 model PricingConfig {
   id                   String  @id @default(uuid())
+
   isGlobalOfferEnabled Boolean @default(false)
   globalChatPrice      Int     @default(0)
   globalCallPrice      Int     @default(0)
+  globalTime           Int     @default(0)
 
-  isFirstOfferEnabled Boolean @default(false)
-  firstChatPrice      Int     @default(0)
-  firstCallPrice      Int     @default(0)
+  isFirstOfferEnabled  Boolean @default(false)
+  firstChatPrice       Int     @default(0)
+  firstCallPrice       Int     @default(0)
+  firstTime            Int     @default(0)
 
   isSecondOfferEnabled Boolean @default(false)
   secondChatPrice      Int     @default(0)
   secondCallPrice      Int     @default(0)
+  secondTime           Int     @default(0)
 }
+
 
 model UserOfferUsage {
   id     String @id @default(uuid())
@@ -1423,11 +1456,11 @@ model ServiceBooking {
   astrologer   Astrologer? @relation(fields: [astrologerId], references: [id])
 
   name  String
-  email String
+  //email String
   phone String
 
   dob String
-  tob String
+  //tob String
   pob String
 
   gender  String?
@@ -2168,4 +2201,29 @@ model LiveViewerSession {
   @@unique([liveStreamId, userId])
   @@unique([liveStreamId, agoraUid])
   @@index([userId, expiresAt])
+}
+
+model HealingEnquiry {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  dob       String
+  gender    String
+  tag       String   @default("ENQUIRY")
+  createdAt DateTime @default(now())
+  concern String?
+
+  @@index([phone])
+  @@index([tag])
+  @@index([createdAt])
+}
+model Language {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  slug      String   @unique
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }

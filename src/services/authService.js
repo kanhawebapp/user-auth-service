@@ -97,7 +97,9 @@ const verifyOTPService = async (
   mobile,
   otp,
   source,
-  playerId = null
+  playerId = null,
+  andriodVersion = null,
+  deviceName = null
 ) => {
   try {
     if (!countryCode || !mobile || !otp) {
@@ -172,12 +174,17 @@ const verifyOTPService = async (
     // =============================================
 
     if (!user) {
+      console.log("hello hello hello, ", andriodVersion, deviceName);
+      
       user = await prisma.user.create({
         data: {
           countryCode,
           mobile,
           source,
+        
           ...(playerId ? { playerId } : {}),
+            andriodVersion,
+          deviceName,
         },
       });
 

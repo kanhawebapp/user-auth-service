@@ -32,6 +32,8 @@ module.exports = gql`
     wallet: UserWallet
     stats: UserDashboardStats
     profileImage: String
+    andriodVersion: String
+   deviceName: String
   }
 
   type AuthPayload {
@@ -112,8 +114,9 @@ module.exports = gql`
     vtags: String
     createdAt: String
     pricing: [AstrologerPricing]
-
+    rank: Int
     reviews: [Review]
+    totalSessions: Int
   }
 
   input AstrologerSearchInput {
@@ -358,7 +361,7 @@ module.exports = gql`
 
     sessionId: String
 
-    rating: Int!
+    rating: Float!
     comment: String
     reply: String
 
@@ -675,7 +678,7 @@ module.exports = gql`
     id: ID!
     userId: ID
     userName: String
-    rating: Int!
+    rating: Float!
     comment: String
     reply: String
     createdAt: String!
@@ -736,6 +739,21 @@ module.exports = gql`
   }
 
   #--------------------End code for call history-----------
+
+  type ServiceBenefit {
+    title: String!
+    description: String!
+  }
+
+  type ServiceFAQ {
+    question: String!
+    answer: String!
+  }
+
+  type ServiceTestimonial {
+    content: String!
+    clientName: String
+  }
 
   #------------------ START GIFT SECTION ------------------
 
@@ -806,7 +824,7 @@ module.exports = gql`
     address: String
     content: String!
     image: String
-    rating: Int
+    rating: Float
     createdAt: String
     updatedAt: String
   }
@@ -899,16 +917,34 @@ module.exports = gql`
 
   type Service {
     id: ID!
-
     name: String!
     slug: String!
 
     image: String
     description: String
     longText: String
-    price: Float
+    details: String
+
+    highlights: [String!]
+    benefits: [ServiceBenefit!]
+
+    duration: String
+    mode: String
+    bestFor: String
+    practitioner: String
+
+    howItWorks: [String!]
+    faqs: [ServiceFAQ!]
+    testimonials: [ServiceTestimonial!]
+
+    seoTitle: String
+    metaDescription: String
+    primaryKeyword: String
+    supportingKeywords: String
     astrologerMappings: [ServiceAstrologer!]
+    price: Float
     category: Category
+    isActive: Boolean!
   }
 
   #------------START free services section----------------
@@ -1058,11 +1094,11 @@ module.exports = gql`
     astrologer: Astrologer
 
     name: String!
-    email: String!
+    #email: String!
     phone: String!
 
     dob: String!
-    tob: String!
+    #tob: String!
     pob: String!
 
     gender: String
@@ -1111,13 +1147,14 @@ module.exports = gql`
   }
   input CreateServiceBookingInput {
     serviceId: ID!
+    userId: String!
     astrologerId: ID
     name: String!
-    email: String!
+    #email: String!
     phone: String!
 
     dob: String!
-    tob: String!
+    #tob: String!
     pob: String!
 
     gender: String
@@ -1439,20 +1476,20 @@ module.exports = gql`
     rechargePackId: ID!
     couponCode: String!
   }
- type SendLiveGiftResponse {
-  success: Boolean!
-  message: String
-  giftId: ID
-  giftName: String
-  icon: String
-  quantity: Int
-  totalCoins: Float
-  astrologerCoins: Float
-  commissionCoins: Float
-  userBalance: Float
-  astrologerBalance: Float
-  transactionId: ID
-}
+  type SendLiveGiftResponse {
+    success: Boolean!
+    message: String
+    giftId: ID
+    giftName: String
+    icon: String
+    quantity: Int
+    totalCoins: Float
+    astrologerCoins: Float
+    commissionCoins: Float
+    userBalance: Float
+    astrologerBalance: Float
+    transactionId: ID
+  }
   #-------------------live gift----------
   type LiveGift {
     id: ID!
@@ -1482,7 +1519,7 @@ module.exports = gql`
     userName: String!
     email: String
     title: String!
-    rating: Int!
+    rating: Float!
     comment: String!
     image: String
   }
@@ -1503,7 +1540,7 @@ module.exports = gql`
     userName: String!
     email: String
     title: String
-    rating: Int!
+    rating: Float!
     comment: String!
     image: String
     status: PujaReviewStatus!
@@ -1858,116 +1895,145 @@ module.exports = gql`
     message: String!
     data: LiveStatusData
   }
- # ----- LIVE INTERACTION -----
+  # ----- LIVE INTERACTION -----
 
-enum LiveInteractionType {
-  AUDIO
-  VIDEO
-}
+  enum LiveInteractionType {
+    AUDIO
+    VIDEO
+  }
 
-enum LiveInteractionStatus {
-  PENDING
-  ACCEPTED
-  REJECTED
-  CANCELLED
-  ENDED
-}
+  enum LiveInteractionStatus {
+    PENDING
+    ACCEPTED
+    REJECTED
+    CANCELLED
+    ENDED
+  }
 
-enum LiveInteractionAction {
-  ACCEPT
-  REJECT
-}
+  enum LiveInteractionAction {
+    ACCEPT
+    REJECT
+  }
 
-type LiveInteractionRequest {
+  type LiveInteractionRequest {
+    id: ID!
+    liveStreamId: String!
+    userId: String!
+    astrologerId: String!
+    agoraUid: Int!
+    interactionType: LiveInteractionType!
+    status: LiveInteractionStatus!
+
+    requestedAt: String!
+    acceptedAt: String
+    startedAt: String
+    endedAt: String
+
+    durationSeconds: Int
+    billableMinutes: Int
+    chargedCoins: Float
+
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  type LiveInteractionSession {
+    request: LiveInteractionRequest!
+    appId: String!
+    channelName: String!
+    uid: Int!
+    rtcToken: String
+  }
+
+  type LiveInteractionPricing {
+    audioPrice: Float!
+    videoPrice: Float!
+    walletBalance: Float!
+    audioAvailable: Boolean!
+    videoAvailable: Boolean!
+  }
+
+  input MyLiveInteractionHistorySearchInput {
+    query: String
+    sessionId: String
+    astrologerName: String
+
+    status: LiveInteractionStatus
+    interactionType: LiveInteractionType
+
+    filterType: String
+    startDate: String
+    endDate: String
+
+    page: Int
+    limit: Int
+  }
+
+  type MyLiveInteractionHistoryItem {
+    sessionId: String!
+    liveStreamId: String!
+
+    astrologerId: String!
+    astrologerName: String!
+
+    interactionType: LiveInteractionType!
+    status: LiveInteractionStatus!
+
+    ratePerMin: Float!
+    chargedCoins: Float!
+
+    durationSeconds: Int!
+    billableMinutes: Int!
+
+    requestedAt: String
+    acceptedAt: String
+    startedAt: String
+    endedAt: String
+    createdAt: String!
+  }
+
+  type MyLiveInteractionHistoryResponse {
+    data: [MyLiveInteractionHistoryItem!]!
+
+    totalCount: Int!
+    currentPage: Int!
+    totalPages: Int!
+
+    totalCoinsDeducted: Float!
+
+    totalAudioCalls: Int!
+    totalVideoCalls: Int!
+  }
+
+  type HealingEnquiry {
+    id: ID!
+    name: String!
+    phone: String!
+    dob: String!
+    gender: String!
+    concern: String
+    tag: String!
+    createdAt: String!
+  }
+
+  input CreateHealingEnquiryInput {
+    name: String!
+    phone: String!
+    dob: String!
+    gender: String!
+    concern: String
+    tag: String!
+  }
+
+  type IntakeAppliedOffer {
   id: ID!
-  liveStreamId: String!
   userId: String!
-  astrologerId: String!
-  agoraUid: Int!
-  interactionType: LiveInteractionType!
-  status: LiveInteractionStatus!
-
-  requestedAt: String!
-  acceptedAt: String
-  startedAt: String
-  endedAt: String
-
-  durationSeconds: Int
-  billableMinutes: Int
-  chargedCoins: Float
-
-  createdAt: String!
-  updatedAt: String!
+  chatId: String
+  appliedOffer: String
+  pricePerMin: Float
+  requestType: String
+  astrologerId: String
 }
-
-type LiveInteractionSession {
-  request: LiveInteractionRequest!
-  appId: String!
-  channelName: String!
-  uid: Int!
-  rtcToken: String
-}
-
-type LiveInteractionPricing {
-  audioPrice: Float!
-  videoPrice: Float!
-  walletBalance: Float!
-  audioAvailable: Boolean!
-  videoAvailable: Boolean!
-}
-
-input MyLiveInteractionHistorySearchInput {
-  query: String
-  sessionId: String
-  astrologerName: String
-
-  status: LiveInteractionStatus
-  interactionType: LiveInteractionType
-
-  filterType: String
-  startDate: String
-  endDate: String
-
-  page: Int
-  limit: Int
-}
-
-type MyLiveInteractionHistoryItem {
-  sessionId: String!
-  liveStreamId: String!
-
-  astrologerId: String!
-  astrologerName: String!
-
-  interactionType: LiveInteractionType!
-  status: LiveInteractionStatus!
-
-  ratePerMin: Float!
-  chargedCoins: Float!
-
-  durationSeconds: Int!
-  billableMinutes: Int!
-
-  requestedAt: String
-  acceptedAt: String
-  startedAt: String
-  endedAt: String
-  createdAt: String!
-}
-
-type MyLiveInteractionHistoryResponse {
-  data: [MyLiveInteractionHistoryItem!]!
-
-  totalCount: Int!
-  currentPage: Int!
-  totalPages: Int!
-
-  totalCoinsDeducted: Float!
-
-  totalAudioCalls: Int!
-  totalVideoCalls: Int!
-}
-
 
   type Query {
     # puja services
@@ -2110,29 +2176,30 @@ type MyLiveInteractionHistoryResponse {
 
     getLiveStatus(chatRoomId: String!): LiveStatusResponse!
 
-    getMyLiveInteraction(
-    liveStreamId: ID!
-  ): LiveInteractionSession
+    getMyLiveInteraction(liveStreamId: ID!): LiveInteractionSession
 
-  getLiveInteractionPricing(
-    astrologerId: ID!
-  ): LiveInteractionPricing!
+    getLiveInteractionPricing(astrologerId: ID!): LiveInteractionPricing!
 
-  getMyLiveInteractionHistory(
-    searchInput: MyLiveInteractionHistorySearchInput
-  ): MyLiveInteractionHistoryResponse!
+    getMyLiveInteractionHistory(
+      searchInput: MyLiveInteractionHistorySearchInput
+    ): MyLiveInteractionHistoryResponse!
 
+     getIntakeAppliedOffer(roomId: String!): IntakeAppliedOffer!
+     getAstrologerProfile(id: ID!): Astrologer
   }
 
   type Mutation {
     requestOtp(countryCode: String!, mobile: String!): OtpResponse!
-    authWithOtp(
-      countryCode: String!
-      mobile: String!
-      otp: String!
-      source: String!
-      playerId: String
-    ): AuthPayload
+    
+   authWithOtp(
+    countryCode: String!
+    mobile: String!
+    otp: String!
+    source: String
+    andriodVersion: String
+    deviceName: String
+    playerId: String
+  ): AuthPayload
     refreshToken(token: String!): AuthPayload
     logout: Boolean
     deleteUser(id: ID!): Boolean
@@ -2209,21 +2276,19 @@ type MyLiveInteractionHistoryResponse {
     ): VerifyServiceCouponResponse!
 
     createLiveInteractionRequest(
-    liveStreamId: ID!
-    interactionType: LiveInteractionType!
-  ): LiveInteractionRequest!
+      liveStreamId: ID!
+      interactionType: LiveInteractionType!
+    ): LiveInteractionRequest!
 
-  respondLiveInteractionRequest(
-    requestId: ID!
-    action: LiveInteractionAction!
-  ): LiveInteractionRequest!
+    respondLiveInteractionRequest(
+      requestId: ID!
+      action: LiveInteractionAction!
+    ): LiveInteractionRequest!
 
-  startLiveInteraction(requestId: ID!): LiveInteractionRequest!
+    startLiveInteraction(requestId: ID!): LiveInteractionRequest!
 
-  endLiveInteraction(requestId: ID!): LiveInteractionRequest!
+    endLiveInteraction(requestId: ID!): LiveInteractionRequest!
 
-
-
-
+    createHealingEnquiry(input: CreateHealingEnquiryInput!): HealingEnquiry!
   }
 `;

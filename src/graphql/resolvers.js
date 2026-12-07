@@ -63,11 +63,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   const skip = (pageNumber - 1) * limitNumber;
 
   // =====================================================
-  // STEP 2: SORTING
-  // Priority:
-  // 1. Online astrologers first
-  // 2. Requested rating / experience sorting
-  // 3. Stable ordering
+  // STEP 2: SORTING CONFIGURATION
   // =====================================================
   const normalizedSortField = String(sortField || "")
     .trim()
@@ -86,24 +82,6 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   };
 
   const secondarySortField = sortMap[normalizedSortField];
-
-  const orderBy = [
-    {
-      isOnline: "desc",
-    },
-
-    secondarySortField
-      ? {
-          [secondarySortField]: normalizedSortOrder,
-        }
-      : {
-          createdAt: "desc",
-        },
-
-    {
-      id: "asc",
-    },
-  ];
 
   // =====================================================
   // STEP 3: WHERE CONDITIONS
@@ -170,14 +148,11 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   };
 
   // =====================================================
-  // STEP 4: FETCH ASTROLOGERS AND COUNT
+  // STEP 4: FETCH ALL MATCHING ASTROLOGERS AND COUNT
   // =====================================================
-  const [astrologers, totalCount] = await Promise.all([
+  const [allAstrologers, totalCount] = await Promise.all([
     prisma.astrologer.findMany({
       where,
-      orderBy,
-      skip,
-      take: limitNumber,
 
       include: {
         pricing: {
@@ -200,20 +175,122 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   ]);
 
   // =====================================================
-  // STEP 5: ASTROLOGER IDS
+  // STEP 5: CUSTOM SORTING
+  //
+  // Priority:
+  // 1. Online first
+  // 2. At least one active service first
+  // 3. Positive rank ascending
+  // 4. Rank 0 at the bottom
+  // 5. Call active first
+  // 6. Chat active first
+  // 7. Requested rating / experience
+  // 8. Created date descending
+  // 9. ID ascending
+  // =====================================================
+  const sortedAstrologers = allAstrologers.sort((a, b) => {
+    // 1. Online astrologers first
+    if (a.isOnline !== b.isOnline) {
+      return Number(b.isOnline) - Number(a.isOnline);
+    }
+
+    // 2. Astrologers with at least one active service first
+    const aHasActiveService =
+      Boolean(a.isCallActive) || Boolean(a.isChatActive);
+
+    const bHasActiveService =
+      Boolean(b.isCallActive) || Boolean(b.isChatActive);
+
+    if (aHasActiveService !== bHasActiveService) {
+      return Number(bHasActiveService) - Number(aHasActiveService);
+    }
+
+    // 3. Rank ascending; rank 0 is treated as lowest priority
+    const aRank = Number(a.rank) > 0 ? Number(a.rank) : Number.MAX_SAFE_INTEGER;
+
+    const bRank = Number(b.rank) > 0 ? Number(b.rank) : Number.MAX_SAFE_INTEGER;
+
+    if (aRank !== bRank) {
+      return aRank - bRank;
+    }
+
+    // 4. Call active first
+    if (a.isCallActive !== b.isCallActive) {
+      return Number(b.isCallActive) - Number(a.isCallActive);
+    }
+
+    // 5. Chat active first
+    if (a.isChatActive !== b.isChatActive) {
+      return Number(b.isChatActive) - Number(a.isChatActive);
+    }
+
+    // 6. Requested rating / experience sorting
+    if (secondarySortField) {
+      const aValue = Number(a[secondarySortField] ?? 0);
+      const bValue = Number(b[secondarySortField] ?? 0);
+
+      if (aValue !== bValue) {
+        return normalizedSortOrder === "asc"
+          ? aValue - bValue
+          : bValue - aValue;
+      }
+    }
+
+    // 7. Default createdAt descending
+    const aDate = new Date(a.createdAt || 0).getTime();
+    const bDate = new Date(b.createdAt || 0).getTime();
+
+    if (aDate !== bDate) {
+      return bDate - aDate;
+    }
+
+    // 8. Stable ordering
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  // =====================================================
+  // STEP 6: APPLY PAGINATION AFTER SORTING
+  // =====================================================
+  const astrologers = sortedAstrologers.slice(skip, skip + limitNumber);
+
+  // =====================================================
+  // STEP 7: ASTROLOGER IDS
   // =====================================================
   const astrologerIds = astrologers.map((astro) => astro.id);
 
   // =====================================================
-  // STEP 6: PRICING CONFIG
+  // STEP 8: TOTAL SESSIONS COUNT FOR EACH ASTROLOGER
+  // =====================================================
+  let sessionCounts = [];
+
+  if (astrologerIds.length > 0) {
+    sessionCounts = await prisma.session.groupBy({
+      by: ["astrologerId"],
+
+      where: {
+        astrologerId: {
+          in: astrologerIds,
+        },
+      },
+
+      _count: {
+        id: true,
+      },
+    });
+  }
+
+  // Create astrologer-wise session count map
+  const sessionCountMap = new Map(
+    sessionCounts.map((item) => [item.astrologerId, item._count.id]),
+  );
+
+  // =====================================================
+  // STEP 9: PRICING CONFIG
   // =====================================================
   const pricingConfig = await prisma.pricingConfig.findFirst();
 
   // =====================================================
-  // STEP 7: USER OFFER USAGE
-  //
-  // Auth API: Fetch usage using authenticated userId.
-  // Public API: No userId, so usage remains null.
+  // STEP 10: USER OFFER USAGE
   // =====================================================
   const usage = userId
     ? await prisma.userOfferUsage.findUnique({
@@ -224,7 +301,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     : null;
 
   // =====================================================
-  // STEP 8: ASTROLOGER OFFERS
+  // STEP 11: ASTROLOGER OFFERS
   // =====================================================
   let activeOffers = [];
 
@@ -234,7 +311,6 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
         astrologerId: {
           in: astrologerIds,
         },
-
         isActive: true,
       },
 
@@ -245,7 +321,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   }
 
   // =====================================================
-  // STEP 9: OFFER MAP
+  // STEP 12: OFFER MAP
   // =====================================================
   const offerMap = new Map();
 
@@ -256,7 +332,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   }
 
   // =====================================================
-  // STEP 10: MAP ASTROLOGERS
+  // STEP 13: MAP ASTROLOGERS
   // =====================================================
   const data = astrologers.map((astro) => {
     const specialOffer = offerMap.get(astro.id);
@@ -264,20 +340,15 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     const pricing = Array.isArray(astro.pricing)
       ? astro.pricing.map((p) => {
           let finalPrice = p.price;
-
           let appliedOffer = null;
 
-          // ---------------------------------------------
           // 1. SPECIAL OFFER
-          // ---------------------------------------------
           if (specialOffer) {
             finalPrice = specialOffer.price;
             appliedOffer = specialOffer.offerName;
           }
 
-          // ---------------------------------------------
           // 2. FIRST OFFER
-          // ---------------------------------------------
           else if (pricingConfig?.isFirstOfferEnabled && !usage?.usedFirst) {
             finalPrice =
               p.type === "CHAT"
@@ -287,9 +358,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
             appliedOffer = "FIRST_TIME_OFFER";
           }
 
-          // ---------------------------------------------
           // 3. SECOND OFFER
-          // ---------------------------------------------
           else if (
             pricingConfig?.isSecondOfferEnabled &&
             usage?.usedFirst &&
@@ -303,9 +372,7 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
             appliedOffer = "SECOND_TIME_OFFER";
           }
 
-          // ---------------------------------------------
           // 4. GLOBAL OFFER
-          // ---------------------------------------------
           else if (pricingConfig?.isGlobalOfferEnabled) {
             finalPrice =
               p.type === "CHAT"
@@ -317,17 +384,11 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
 
           return {
             type: p.type,
-
             price: finalPrice,
-
             originalPrice: p.price,
-
             offerPrice: p.offerPrice ?? null,
-
             appliedOffer,
-
             commissionPercent: p.commissionPercent,
-
             isActive: p.isActive,
           };
         })
@@ -335,43 +396,31 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
 
     return {
       id: astro.id,
-
       profilePic: astro.profilePic,
-
       name: astro.name,
-
+      rank: astro.rank,
       tags: astro.tags,
-
       displayName: astro.displayName,
-
       experience: astro.experience,
-
       rating: !astro.rating ? 4.3 : astro.rating,
 
+      // Total sessions for this astrologer
+      totalSessions: sessionCountMap.get(astro.id) || 0,
+
       skills: astro.skills,
-
       problems: astro.problems,
-
       languages: astro.languages,
-
       isBusy: astro.isBusy,
-
       isOnline: astro.isOnline,
-
       isChatActive: astro.isChatActive,
-
       isCallActive: astro.isCallActive,
-
       isLiveActive: astro.isLiveActive,
 
       activeOffer: specialOffer
         ? {
             id: specialOffer.id,
-
             offerName: specialOffer.offerName,
-
             price: specialOffer.price,
-
             description: specialOffer.description,
           }
         : null,
@@ -381,15 +430,12 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
   });
 
   // =====================================================
-  // STEP 11: RESPONSE
+  // STEP 14: RESPONSE
   // =====================================================
   return {
     data,
-
     totalCount,
-
     currentPage: pageNumber,
-
     totalPages: Math.ceil(totalCount / limitNumber),
   };
 };
@@ -978,6 +1024,196 @@ module.exports = {
 
       return user;
     },
+    getIntakeAppliedOffer: async (_, { roomId }, context) => {
+      if (!context.user) {
+        throw new Error("Unauthorized");
+      }
+
+      const intake = await prisma.intake.findFirst({
+        where: {
+          chatId: roomId,
+        },
+        select: {
+          id: true,
+          userId: true,
+          chatId: true,
+          appliedOffer: true,
+          pricePerMin: true,
+          requestType: true,
+          astrologerId: true,
+        },
+      });
+
+      if (!intake) {
+        throw new Error("Intake not found");
+      }
+
+      // Verify that the logged-in user owns this intake.
+      if (intake.userId !== context.user.id) {
+        throw new Error("Unauthorized access to intake");
+      }
+
+      console.log("Intake applied offer:", {
+        roomId,
+        appliedOffer: intake.appliedOffer,
+        pricePerMin: intake.pricePerMin,
+      });
+
+      return intake;
+    },
+    getAstrologerProfile: async (_, { id }) => {
+      try {
+        const [astro, pricingConfig, activeOffer, totalSessions] =
+          await Promise.all([
+            // 1. Fetch astrologer profile and pricing from DB
+            prisma.astrologer.findUnique({
+              where: {
+                id,
+              },
+              include: {
+                pricing: {
+                  where: {
+                    isActive: true,
+                  },
+                },
+                reviews: {
+                  where: {
+                    isFlagged: true,
+                  },
+                  orderBy: {
+                    createdAt: "desc",
+                  },
+                },
+              },
+            }),
+
+            // 2. Pricing configuration
+            prisma.pricingConfig.findFirst(),
+
+            // 3. Active astrologer offer
+            prisma.astrologerOffer.findFirst({
+              where: {
+                astrologerId: id,
+                isActive: true,
+              },
+              include: {
+                offer: true,
+              },
+            }),
+
+            // 4. Total sessions
+            prisma.session.count({
+              where: {
+                astrologerId: id,
+              },
+            }),
+          ]);
+
+        if (!astro) {
+          throw new Error("Astrologer not found");
+        }
+
+        const specialOffer = activeOffer?.offer ?? null;
+
+        // No authenticated user on public profile
+        const usage = null;
+
+        return {
+          id: astro.id,
+          name: astro.name,
+          displayName: astro.displayName,
+          profilePic: astro.profilePic,
+          about: astro.about,
+
+          experience: astro.experience,
+          rating: astro.rating,
+
+          languages: astro.languages,
+          skills: astro.skills,
+          problems: astro.problems,
+
+          isBusy: astro.isBusy,
+          isOnline: astro.isOnline,
+          isChatActive: astro.isChatActive,
+          isCallActive: astro.isCallActive,
+          isLiveActive: astro.isLiveActive,
+
+          totalSessions,
+
+          // Active offer
+          activeOffer: specialOffer
+            ? {
+                id: specialOffer.id,
+                offerName: specialOffer.offerName,
+                price: specialOffer.price,
+                description: specialOffer.description,
+              }
+            : null,
+
+          // Pricing - SAME LOGIC AS getAstrologerList
+          pricing: astro.pricing.map((p) => {
+            let finalPrice = p.price;
+            let appliedOffer = null;
+
+            // 1. SPECIAL OFFER
+            if (specialOffer) {
+              finalPrice = specialOffer.price;
+              appliedOffer = specialOffer.offerName;
+            }
+
+            // 2. FIRST OFFER
+            else if (pricingConfig?.isFirstOfferEnabled && !usage?.usedFirst) {
+              finalPrice =
+                p.type === "CHAT"
+                  ? pricingConfig.firstChatPrice
+                  : pricingConfig.firstCallPrice;
+
+              appliedOffer = "FIRST_TIME_OFFER";
+            }
+
+            // 3. SECOND OFFER
+            else if (
+              pricingConfig?.isSecondOfferEnabled &&
+              usage?.usedFirst &&
+              !usage?.usedSecond
+            ) {
+              finalPrice =
+                p.type === "CHAT"
+                  ? pricingConfig.secondChatPrice
+                  : pricingConfig.secondCallPrice;
+
+              appliedOffer = "SECOND_TIME_OFFER";
+            }
+
+            // 4. GLOBAL OFFER
+            else if (pricingConfig?.isGlobalOfferEnabled) {
+              finalPrice =
+                p.type === "CHAT"
+                  ? pricingConfig.globalChatPrice
+                  : pricingConfig.globalCallPrice;
+
+              appliedOffer = "GLOBAL_OFFER";
+            }
+
+            return {
+              id: p.id,
+              type: p.type,
+              price: finalPrice,
+              originalPrice: p.price,
+              offerPrice: p.offerPrice ?? null,
+              commissionPercent: p.commissionPercent,
+              appliedOffer,
+              isActive: p.isActive,
+            };
+          }),
+
+          reviews: astro.reviews,
+        };
+      } catch (error) {
+        console.error("getAstrologerProfile error:", error);
+        throw new Error(error.message);
+      }
+    },
     getAstrologerById: async (_, { id }, context) => {
       try {
         if (!context.user) {
@@ -986,44 +1222,52 @@ module.exports = {
 
         const userId = context.user.id;
 
-        const [astro, pricingConfig, usage, activeOffer] = await Promise.all([
-          prisma.astrologer.findUnique({
-            where: { id },
-            include: {
-              pricing: {
-                where: {
-                  isActive: true,
+        const [astro, pricingConfig, usage, activeOffer, totalSessions] =
+          await Promise.all([
+            prisma.astrologer.findUnique({
+              where: { id },
+              include: {
+                pricing: {
+                  where: {
+                    isActive: true,
+                  },
+                },
+                reviews: {
+                  where: {
+                    isFlagged: true,
+                  },
+                  orderBy: {
+                    createdAt: "desc",
+                  },
                 },
               },
-              reviews: {
-                where: {
-                  isFlagged: true,
-                },
-                orderBy: {
-                  createdAt: "desc",
-                },
+            }),
+
+            prisma.pricingConfig.findFirst(),
+
+            prisma.userOfferUsage.findUnique({
+              where: {
+                userId,
               },
-            },
-          }),
+            }),
 
-          prisma.pricingConfig.findFirst(),
+            prisma.astrologerOffer.findFirst({
+              where: {
+                astrologerId: id,
+                isActive: true,
+              },
+              include: {
+                offer: true,
+              },
+            }),
 
-          prisma.userOfferUsage.findUnique({
-            where: {
-              userId,
-            },
-          }),
-
-          prisma.astrologerOffer.findFirst({
-            where: {
-              astrologerId: id,
-              isActive: true,
-            },
-            include: {
-              offer: true,
-            },
-          }),
-        ]);
+            // Total sessions for this astrologer
+            prisma.session.count({
+              where: {
+                astrologerId: id,
+              },
+            }),
+          ]);
 
         if (!astro) {
           throw new Error("Astrologer not found");
@@ -1050,6 +1294,9 @@ module.exports = {
           isChatActive: astro.isChatActive,
           isCallActive: astro.isCallActive,
           isLiveActive: astro.isLiveActive,
+
+          // Total sessions
+          totalSessions,
 
           activeOffer: specialOffer
             ? {
@@ -1107,14 +1354,11 @@ module.exports = {
             return {
               id: p.id,
               type: p.type,
-
               price: finalPrice,
               originalPrice: p.price,
               offerPrice: p.offerPrice ?? null,
-
               commissionPercent: p.commissionPercent,
               appliedOffer,
-
               isActive: p.isActive,
             };
           }),
@@ -2415,10 +2659,7 @@ module.exports = {
           createdAt: category.createdAt.toISOString(),
           services: category.services.map((service) => ({
             ...service,
-            price:
-              service.astrologerMappings.length > 0
-                ? Math.min(...service.astrologerMappings.map((m) => m.price))
-                : null,
+            price: service.price ?? null,
             createdAt: service.createdAt.toISOString(),
             updatedAt: service.updatedAt.toISOString(),
           })),
@@ -2435,12 +2676,6 @@ module.exports = {
         const services = await prisma.service.findMany({
           include: {
             category: true,
-
-            astrologerMappings: {
-              select: {
-                price: true,
-              },
-            },
           },
           orderBy: {
             createdAt: "desc",
@@ -2449,18 +2684,20 @@ module.exports = {
 
         return services.map((service) => ({
           ...service,
-          createdAt: service.createdAt.toISOString(),
-          updatedAt: service.updatedAt.toISOString(),
+
+          createdAt: service.createdAt?.toISOString(),
+          updatedAt: service.updatedAt?.toISOString(),
+
           category: service.category
             ? {
                 ...service.category,
-                createdAt: service.category.createdAt.toISOString(),
+                createdAt: service.category.createdAt?.toISOString(),
+                updatedAt: service.category.updatedAt?.toISOString(),
               }
             : null,
         }));
       } catch (error) {
         console.error("getServices error:", error);
-
         throw new Error(error.message || "Failed to fetch services");
       }
     },
@@ -2471,21 +2708,12 @@ module.exports = {
           where: {
             slug,
           },
-
           include: {
             category: true,
 
             astrologerMappings: {
               include: {
-                astrologer: {
-                  include: {
-                    pricing: {
-                      where: {
-                        isActive: true,
-                      },
-                    },
-                  },
-                },
+                astrologer: true,
               },
             },
           },
@@ -2508,28 +2736,23 @@ module.exports = {
               }
             : null,
 
-          astrologerMappings: service.astrologerMappings.map((mapping) => ({
-            ...mapping,
+          astrologerMappings: (service.astrologerMappings || []).map(
+            (mapping) => ({
+              ...mapping,
 
-            astrologer: {
-              ...mapping.astrologer,
-            },
-          })),
+              astrologer: mapping.astrologer
+                ? {
+                    ...mapping.astrologer,
+                  }
+                : null,
+            }),
+          ),
         };
       } catch (error) {
         console.error("getService error:", error);
-
         throw new Error(error.message || "Failed to fetch service");
       }
     },
-    // getServiceBooking: async (_, { id }) => {
-    //   return prisma.serviceBooking.findUnique({
-    //     where: { id },
-    //     include: {
-    //       service: true,
-    //     },
-    //   });
-    // },
 
     getMyServiceBookings: async (_, { page = 1, limit = 10 }, { user }) => {
       const skip = (page - 1) * limit;
@@ -4856,7 +5079,15 @@ module.exports = {
 
     authWithOtp: async (
       _,
-      { countryCode, mobile, otp, source, playerId },
+      {
+        countryCode,
+        mobile,
+        otp,
+        source,
+        playerId,
+        andriodVersion,
+        deviceName,
+      },
       { res },
     ) => {
       try {
@@ -4865,7 +5096,15 @@ module.exports = {
         if (!otp) throw new Error("OTP required");
 
         const { accessToken, refreshToken, user, isNewUser, hasName } =
-          await verifyOTPService(countryCode, mobile, otp, source, playerId);
+          await verifyOTPService(
+            countryCode,
+            mobile,
+            otp,
+            source,
+            playerId,
+            andriodVersion,
+            deviceName,
+          );
 
         if (res?.setHeader) {
           res.cookie("accessToken", accessToken, {
@@ -5059,6 +5298,7 @@ module.exports = {
 
       // Get pricing config
       const pricingConfig = await prisma.pricingConfig.findFirst();
+      console.log("pricingConfig----------:", pricingConfig);
 
       // Get or create user offer usage
       let userOfferUsage = await prisma.userOfferUsage.findUnique({
@@ -5125,6 +5365,7 @@ module.exports = {
 
       let pricePerMin = Number(pricing.price);
       let appliedOffer = "NORMAL";
+      let chatTime = 60;
 
       const requestType =
         input.requestType.toUpperCase() === "CALL" ? "CALL" : "CHAT";
@@ -5143,6 +5384,13 @@ module.exports = {
             : Number(pricingConfig.firstChatPrice);
 
         appliedOffer = "FIRST_TIME_OFFER";
+        chatTime = pricingConfig.firstTime;
+        console.log(
+          "first offer",
+          appliedOffer,
+          pricePerMin,
+          pricingConfig.firstTime,
+        );
       } else if (
         pricingConfig?.isSecondOfferEnabled &&
         !userOfferUsage.secondOfferUsedAt
@@ -5153,6 +5401,13 @@ module.exports = {
             : Number(pricingConfig.secondChatPrice);
 
         appliedOffer = "SECOND_TIME_OFFER";
+        chatTime = pricingConfig.secondTime;
+        console.log(
+          "SECOND_TIME_OFFER",
+          appliedOffer,
+          pricePerMin,
+          pricingConfig.secondTime,
+        );
       } else if (pricingConfig?.isGlobalOfferEnabled) {
         pricePerMin =
           requestType === "CALL"
@@ -5160,36 +5415,92 @@ module.exports = {
             : Number(pricingConfig.globalChatPrice);
 
         appliedOffer = "GLOBAL_OFFER";
+        chatTime = pricingConfig.globalTime;
+        console.log(
+          "GLOBAL_OFFER",
+          appliedOffer,
+          pricePerMin,
+          pricingConfig.globalTime,
+        );
       } else if (
         activeOffer?.offer &&
         activeOffer.offer.isActive &&
         Number(activeOffer.offer.price) >= 0
       ) {
         pricePerMin = Number(activeOffer.offer.price);
+        chatTime = Math.floor(walletBalance / pricePerMin);
         appliedOffer =
           activeOffer.offer.offerName || "ASTROLOGER_SPECIAL_OFFER";
+        console.log("GLOBAL_OFFER", appliedOffer, pricePerMin);
       } else {
         pricePerMin = Number(pricing.price);
 
         appliedOffer = "NORMAL";
-      }
-
-      let chatTime = 0;
-      if (pricePerMin == 0) {
-        chatTime = 3;
-      } else {
         chatTime = Math.floor(walletBalance / pricePerMin);
+        console.log("NORMAL", pricePerMin);
+      }
+      console.log("applytime--------", chatTime);
+
+      if (
+        appliedOffer != "FIRST_TIME_OFFER" &&
+        appliedOffer != "SECOND_TIME_OFFER"
+      ) {
+        if (chatTime < 5 && pricePerMin != 0) {
+          throw new Error(
+            "A minimum balance sufficient for at least 5 minutes is required. Recharge Now !",
+          );
+        }
       }
 
-      if (chatTime <= 0 && pricePerMin != 0) {
-        throw new Error("Insufficient balance");
+      if (appliedOffer == "FIRST_TIME_OFFER") {
+        if (
+          Math.floor(walletBalance / pricePerMin) < chatTime &&
+          pricePerMin != 0
+        ) {
+          throw new Error(
+            `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+          );
+        }
       }
 
-      if (chatTime < 5 && pricePerMin != 0) {
-        throw new Error(
-          "A minimum balance sufficient for at least 5 minutes is required. Recharge Now !",
-        );
+      if (appliedOffer == "SECOND_TIME_OFFER") {
+        if (
+          Math.floor(walletBalance / pricePerMin) < chatTime &&
+          pricePerMin != 0
+        ) {
+          throw new Error(
+            `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+          );
+        }
       }
+
+      if (appliedOffer == "GLOBAL_OFFER") {
+        if (
+          Math.floor(walletBalance / pricePerMin) < chatTime &&
+          pricePerMin != 0
+        ) {
+          throw new Error(
+            `A minimum balance sufficient for at least ${chatTime} minutes is required. Recharge Now !`,
+          );
+        }
+      }
+
+      //let chatTime = 0;
+      // if (pricePerMin == 0) {
+      //   chatTime = 3;
+      // } else {
+      //   chatTime = Math.floor(walletBalance / pricePerMin);
+      // }
+
+      // if (chatTime <= 0 && pricePerMin != 0) {
+      //   throw new Error("Insufficient balance");
+      // }
+
+      // if (chatTime < 5 && pricePerMin != 0) {
+      //   throw new Error(
+      //     "A minimum balance sufficient for at least 5 minutes is required. Recharge Now !",
+      //   );
+      // }
 
       const intake = await prisma.intake.create({
         data: {
@@ -5403,6 +5714,7 @@ module.exports = {
         const avgRating = await prisma.review.aggregate({
           where: {
             astrologerId: astro_id,
+            isFlagged: true,
           },
           _avg: {
             rating: true,
@@ -5415,7 +5727,7 @@ module.exports = {
             id: astro_id,
           },
           data: {
-            rating: avgRating._avg.rating || 0,
+            rating: Number((avgRating._avg.rating || 0).toFixed(2)),
           },
         });
 
@@ -7280,15 +7592,9 @@ module.exports = {
       }
     },
 
-    createServiceBooking: async (_, { input }, { user }) => {
-      if (!user) {
-        throw new Error("Unauthorized");
-      }
-
+    createServiceBooking: async (_, { input }) => {
       const service = await prisma.service.findUnique({
-        where: {
-          id: input.serviceId,
-        },
+        where: { id: input.serviceId },
       });
 
       if (!service) {
@@ -7298,12 +7604,10 @@ module.exports = {
       return prisma.serviceBooking.create({
         data: {
           ...input,
-          userId: user.id,
           amount: null,
         },
       });
     },
-
     updateBookingAstrologer: async (_, { bookingId, astrologerId }) => {
       // Check booking
       const booking = await prisma.serviceBooking.findUnique({
@@ -9395,6 +9699,29 @@ module.exports = {
         console.error("startLiveInteraction failed:", error.message);
         throw new Error(error.message || "Unable to start interaction");
       }
+    },
+
+    createHealingEnquiry: async (_, { input }) => {
+      if (!prisma) {
+        throw new Error("Prisma client not found");
+      }
+
+      console.log("Healing Enquiry Input:", input);
+
+      const enquiry = await prisma.healingEnquiry.create({
+        data: {
+          name: input.name.trim(),
+          phone: input.phone.trim(),
+          dob: input.dob,
+          gender: input.gender,
+          concern: input.concern?.trim() || null,
+          tag: "ENQUIRY",
+        },
+      });
+
+      console.log("Saved Healing Enquiry:", enquiry);
+
+      return enquiry;
     },
   },
 };
