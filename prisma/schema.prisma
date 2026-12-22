@@ -188,6 +188,9 @@ model User {
   andriodVersion  String?
   deviceName      String?
 
+  kundaliBookings      KundaliBooking[]
+  kundaliPaymentOrders KundaliPaymentOrder[]
+
   @@unique([countryCode, mobile])
 }
 
@@ -263,7 +266,7 @@ model Astrologer {
   displayName String
 
   refreshToken String? @db.Text
-rank Int @default(0)
+  rank Int @default(0)
   languages String[]
   skills    String[]
   problems  String[]
@@ -833,8 +836,8 @@ model Session {
   durationSec Int @default(0)
 
   coinsDeducted Float @default(0)
-coinsEarned   Float @default(0)
-commission    Float @default(0)
+  coinsEarned   Float @default(0)
+  commission    Float @default(0)
   source        String?
   by        String?
   review        Review?
@@ -2226,4 +2229,133 @@ model Language {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+enum KundaliReportStatus {
+  PENDING
+  GENERATING
+  READY
+  FAILED
+}
+
+model KundaliProduct {
+  id String @id @default(uuid())
+
+  name        String
+  code        String  @unique
+  description String?
+  image       String?
+
+  price Decimal @db.Decimal(12, 2)
+
+  isActive Boolean @default(true)
+
+  bookings KundaliBooking[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive])
+}
+
+model KundaliBooking {
+  id String @id @default(cuid())
+
+  userId String
+  user   User @relation(
+    fields: [userId],
+    references: [id]
+  )
+
+  kundaliProductId String
+  kundaliProduct   KundaliProduct @relation(
+    fields: [kundaliProductId],
+    references: [id]
+  )
+
+  // Birth details
+  name   String
+  gender String?
+
+  dob String
+  tob String
+  pob String
+
+  latitude  Float
+  longitude Float
+  timezone  String
+
+  language String @default("en")
+
+  // Product snapshot
+  productName String
+  productCode String
+
+  amount Decimal @db.Decimal(12, 2)
+
+  // Payment information
+  paymentStatus PaymentStatus @default(PENDING)
+
+  // PDF generation information
+  reportStatus KundaliReportStatus @default(PENDING)
+
+  pdfPath          String?
+  generationError  String?
+  generatedAt      DateTime?
+
+  // Download information
+  downloadCount    Int       @default(0)
+  lastDownloadedAt DateTime?
+
+  paidAt DateTime?
+
+  paymentOrders KundaliPaymentOrder[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([kundaliProductId])
+  @@index([paymentStatus])
+  @@index([reportStatus])
+  @@index([createdAt])
+  @@index([userId, paymentStatus])
+}
+
+model KundaliPaymentOrder {
+  id String @id @default(uuid())
+
+  userId String
+  user   User @relation(
+    fields: [userId],
+    references: [id]
+  )
+
+  bookingId String
+  booking   KundaliBooking @relation(
+    fields: [bookingId],
+    references: [id]
+  )
+
+  razorpayOrderId   String? @unique
+  razorpayPaymentId String? @unique
+
+  totalAmount   Decimal @db.Decimal(12, 2)
+  payableAmount Decimal @db.Decimal(12, 2)
+
+  currency String @default("INR")
+
+  status PaymentOrderStatus @default(CREATED)
+
+  failureReason String?
+
+  paidAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([bookingId])
+  @@index([status])
+  @@index([createdAt])
 }

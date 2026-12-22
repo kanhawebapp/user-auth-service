@@ -22,6 +22,7 @@ const razorpay = new Razorpay({
 
 const { randomInt } = require("crypto");
 
+
 const {
   generateRtcToken,
   getAgoraChatAppToken,
@@ -439,6 +440,389 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
     totalPages: Math.ceil(totalCount / limitNumber),
   };
 };
+
+//-------START KUNDALI REPORT---//
+// =====================================================
+// KUNDALI HELPER FUNCTIONS
+// =====================================================
+
+const kundaliAmountToPaise = (amount) => {
+  const value = new Prisma.Decimal(amount).mul(100);
+
+  if (
+    !value.isInteger() ||
+    value.lte(0) ||
+    value.gt(2147483647)
+  ) {
+    throw new Error("Invalid Kundali payment amount");
+  }
+
+  return value.toNumber();
+};
+
+// =====================================================
+// CHECK KUNDALI DOWNLOAD PERMISSION
+// =====================================================
+
+const canDownloadKundali = (booking) => {
+  return (
+    booking.paymentStatus === "SUCCESS" &&
+    booking.reportStatus === "READY" &&
+    Boolean(booking.pdfPath)
+  );
+};
+
+// =====================================================
+// FORMAT KUNDALI PRODUCT
+// =====================================================
+
+const formatKundaliProduct = (product) => ({
+  ...product,
+
+  price: Number(product.price),
+
+  createdAt: product.createdAt?.toISOString() || null,
+
+  updatedAt: product.updatedAt?.toISOString() || null,
+});
+
+// =====================================================
+// FORMAT KUNDALI PAYMENT ORDER
+// =====================================================
+
+const formatKundaliPaymentOrder = (order) => ({
+  ...order,
+
+  totalAmount: Number(order.totalAmount),
+
+  payableAmount: Number(order.payableAmount),
+
+  createdAt: order.createdAt?.toISOString() || null,
+
+  updatedAt: order.updatedAt?.toISOString() || null,
+
+  paidAt: order.paidAt?.toISOString() || null,
+});
+
+// =====================================================
+// FORMAT KUNDALI BOOKING
+// =====================================================
+
+const formatKundaliBooking = (booking) => ({
+  ...booking,
+
+  amount: Number(booking.amount),
+
+  canDownload: canDownloadKundali(booking),
+
+  createdAt: booking.createdAt?.toISOString() || null,
+
+  updatedAt: booking.updatedAt?.toISOString() || null,
+
+  paidAt: booking.paidAt?.toISOString() || null,
+
+  generatedAt: booking.generatedAt?.toISOString() || null,
+
+  lastDownloadedAt:
+    booking.lastDownloadedAt?.toISOString() || null,
+
+  paymentOrders: (booking.paymentOrders || []).map(
+    formatKundaliPaymentOrder,
+  ),
+});
+
+// =====================================================
+// VALIDATE KUNDALI BIRTH DETAILS
+// =====================================================
+
+const validateKundaliBirthDetails = (input) => {
+  if (!input.name?.trim()) {
+    throw new Error("Name is required");
+  }
+
+  if (!input.dob) {
+    throw new Error("Date of birth is required");
+  }
+
+  if (!input.tob) {
+    throw new Error("Time of birth is required");
+  }
+
+  if (!input.pob?.trim()) {
+    throw new Error("Place of birth is required");
+  }
+
+  // Date format: YYYY-MM-DD
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dob)) {
+    throw new Error(
+      "Date of birth must be in YYYY-MM-DD format",
+    );
+  }
+
+  const birthDate = new Date(
+    `${input.dob}T00:00:00.000Z`,
+  );
+
+  if (
+    Number.isNaN(birthDate.getTime()) ||
+    birthDate.toISOString().slice(0, 10) !== input.dob
+  ) {
+    throw new Error("Invalid date of birth");
+  }
+
+  if (birthDate > new Date()) {
+    throw new Error(
+      "Date of birth cannot be in the future",
+    );
+  }
+
+  // Time format: HH:mm or HH:mm:ss
+
+  if (
+    !/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/.test(
+      input.tob,
+    )
+  ) {
+    throw new Error("Invalid time of birth");
+  }
+
+  if (
+    !Number.isFinite(input.latitude) ||
+    input.latitude < -90 ||
+    input.latitude > 90
+  ) {
+    throw new Error("Invalid latitude");
+  }
+
+  if (
+    !Number.isFinite(input.longitude) ||
+    input.longitude < -180 ||
+    input.longitude > 180
+  ) {
+    throw new Error("Invalid longitude");
+  }
+
+  if (!input.timezone?.trim()) {
+    throw new Error("Timezone is required");
+  }
+
+  const timezone = input.timezone.trim();
+
+  const offsetPattern =
+    /^[+-](0\d|1[0-3]):[0-5]\d$|^[+-]14:00$/;
+
+  if (!offsetPattern.test(timezone)) {
+    try {
+      new Intl.DateTimeFormat("en", {
+        timeZone: timezone,
+      });
+    } catch {
+      throw new Error("Invalid timezone");
+    }
+  }
+
+  const language = input.language || "en";
+
+  if (!["en", "hi"].includes(language)) {
+    throw new Error("Unsupported Kundali language");
+  }
+};
+
+// =====================================================
+// VERIFY RAZORPAY PAYMENT SIGNATURE
+// =====================================================
+
+const verifyKundaliRazorpaySignature = ({
+  razorpayOrderId,
+  razorpayPaymentId,
+  razorpaySignature,
+}) => {
+  if (
+    typeof razorpaySignature !== "string" ||
+    !/^[a-fA-F0-9]{64}$/.test(razorpaySignature)
+  ) {
+    return false;
+  }
+
+  const expectedSignature = kundaliCrypto
+    .createHmac(
+      "sha256",
+      process.env.RAZORPAY_KEY_SECRET,
+    )
+    .update(
+      `${razorpayOrderId}|${razorpayPaymentId}`,
+    )
+    .digest("hex");
+
+  return kundaliCrypto.timingSafeEqual(
+    Buffer.from(expectedSignature, "hex"),
+    Buffer.from(razorpaySignature, "hex"),
+  );
+};
+
+// =====================================================
+// CONFIRM CAPTURED KUNDALI PAYMENT
+// =====================================================
+
+const confirmCapturedKundaliPayment = async ({
+  razorpayOrderId,
+  razorpayPaymentId,
+  userId,
+}) => {
+  // 1. Find local payment order
+
+  const paymentOrder =
+    await prisma.kundaliPaymentOrder.findFirst({
+      where: {
+        razorpayOrderId,
+
+        ...(userId && {
+          userId,
+        }),
+      },
+
+      include: {
+        booking: true,
+      },
+    });
+
+  if (!paymentOrder) {
+    throw new Error("Kundali payment order not found");
+  }
+
+  // 2. Prevent duplicate payment processing
+
+  if (paymentOrder.status === "PAID") {
+    if (
+      paymentOrder.razorpayPaymentId !==
+      razorpayPaymentId
+    ) {
+      throw new Error("Payment ID mismatch");
+    }
+
+    return paymentOrder.booking;
+  }
+
+  // 3. Fetch actual payment from Razorpay
+
+  const payment = await razorpay.payments.fetch(
+    razorpayPaymentId,
+  );
+
+  if (!payment) {
+    throw new Error("Razorpay payment not found");
+  }
+
+  // 4. Validate order ID
+
+  if (payment.order_id !== razorpayOrderId) {
+    throw new Error("Razorpay order ID mismatch");
+  }
+
+  // 5. Validate captured payment
+
+  if (payment.status !== "captured") {
+    throw new Error(
+      "Payment has not been captured yet",
+    );
+  }
+
+  // 6. Validate currency
+
+  if (payment.currency !== paymentOrder.currency) {
+    throw new Error("Payment currency mismatch");
+  }
+
+  // 7. Validate amount
+
+  const expectedAmount = kundaliAmountToPaise(
+    paymentOrder.payableAmount,
+  );
+
+  if (Number(payment.amount) !== expectedAmount) {
+    throw new Error("Payment amount mismatch");
+  }
+
+  // 8. Update payment order and booking atomically
+
+  return prisma.$transaction(async (tx) => {
+    const now = new Date();
+
+    const updatedPayment =
+      await tx.kundaliPaymentOrder.updateMany({
+        where: {
+          id: paymentOrder.id,
+
+          status: {
+            not: "PAID",
+          },
+        },
+
+        data: {
+          razorpayPaymentId,
+
+          status: "PAID",
+
+          paidAt: now,
+
+          failureReason: null,
+        },
+      });
+
+    // Already processed by another request or webhook
+
+    if (updatedPayment.count === 0) {
+      const existingPayment =
+        await tx.kundaliPaymentOrder.findUnique({
+          where: {
+            id: paymentOrder.id,
+          },
+        });
+
+      if (
+        existingPayment.razorpayPaymentId !==
+        razorpayPaymentId
+      ) {
+        throw new Error("Payment ID mismatch");
+      }
+
+      return tx.kundaliBooking.findUnique({
+        where: {
+          id: paymentOrder.bookingId,
+        },
+      });
+    }
+
+    // Mark booking successful
+
+    await tx.kundaliBooking.updateMany({
+      where: {
+        id: paymentOrder.bookingId,
+
+        paymentStatus: {
+          not: "SUCCESS",
+        },
+      },
+
+      data: {
+        paymentStatus: "SUCCESS",
+
+        paidAt: now,
+      },
+    });
+
+    // Do not reset reportStatus here.
+    // Duplicate webhooks must not regenerate ready PDFs.
+
+    return tx.kundaliBooking.findUnique({
+      where: {
+        id: paymentOrder.bookingId,
+      },
+    });
+  });
+};
+//-------END KUNDALI REOPRT HELPER---//
 
 module.exports = {
   JSON: GraphQLJSON,
@@ -5053,6 +5437,318 @@ module.exports = {
         throw new Error(
           error.message || "Failed to fetch live interaction history",
         );
+      }
+    },
+    //----START KUNDALI REPORT RSOLVER-----//
+    // =====================================================
+    // GET ALL ACTIVE KUNDALI PRODUCTS
+    // =====================================================
+
+    getKundaliProducts: async () => {
+      try {
+        const products = await prisma.kundaliProduct.findMany({
+          where: {
+            isActive: true,
+          },
+
+          orderBy: {
+            price: "asc",
+          },
+        });
+
+        return {
+          data: products.map(formatKundaliProduct),
+
+          totalCount: products.length,
+        };
+      } catch (error) {
+        console.error("getKundaliProducts error:", error);
+
+        throw new Error(error.message || "Failed to fetch Kundali products");
+      }
+    },
+
+    // =====================================================
+    // GET SINGLE KUNDALI PRODUCT
+    // =====================================================
+
+    getKundaliProduct: async (_, { id }) => {
+      try {
+        if (!id) {
+          throw new Error("Kundali product ID is required");
+        }
+
+        const product = await prisma.kundaliProduct.findFirst({
+          where: {
+            id,
+
+            isActive: true,
+          },
+        });
+
+        if (!product) {
+          throw new Error("Kundali product not found");
+        }
+
+        return formatKundaliProduct(product);
+      } catch (error) {
+        console.error("getKundaliProduct error:", error);
+
+        throw new Error(error.message || "Failed to fetch Kundali product");
+      }
+    },
+
+    // =====================================================
+    // GET KUNDALI BOOKING
+    // =====================================================
+
+    getKundaliBooking: async (_, { bookingId }, { user }) => {
+      try {
+        // 1. Authentication
+
+        if (!user?.id) {
+          throw new Error("Unauthorized");
+        }
+
+        if (!bookingId) {
+          throw new Error("Booking ID is required");
+        }
+
+        // 2. Fetch booking belonging to logged-in user
+
+        const booking = await prisma.kundaliBooking.findFirst({
+          where: {
+            id: bookingId,
+
+            userId: user.id,
+          },
+
+          include: {
+            paymentOrders: {
+              orderBy: {
+                createdAt: "desc",
+              },
+            },
+          },
+        });
+
+        if (!booking) {
+          throw new Error("Kundali booking not found");
+        }
+
+        // 3. Return response
+
+        return formatKundaliBooking(booking);
+      } catch (error) {
+        console.error("getKundaliBooking error:", error);
+
+        throw new Error(error.message || "Failed to fetch Kundali booking");
+      }
+    },
+
+    // =====================================================
+    // GET KUNDALI PAYMENT ORDER
+    // =====================================================
+
+    getKundaliPaymentOrder: async (_, { bookingId }, { user }) => {
+      try {
+        if (!user?.id) {
+          throw new Error("Unauthorized");
+        }
+
+        if (!bookingId) {
+          throw new Error("Booking ID is required");
+        }
+
+        const paymentOrder = await prisma.kundaliPaymentOrder.findFirst({
+          where: {
+            bookingId,
+
+            userId: user.id,
+          },
+
+          orderBy: {
+            createdAt: "desc",
+          },
+        });
+
+        if (!paymentOrder) {
+          throw new Error("Kundali payment order not found");
+        }
+
+        return formatKundaliPaymentOrder(paymentOrder);
+      } catch (error) {
+        console.error("getKundaliPaymentOrder error:", error);
+
+        throw new Error(
+          error.message || "Failed to fetch Kundali payment order",
+        );
+      }
+    },
+
+    // =====================================================
+    // GET MY KUNDALI BOOKINGS
+    // =====================================================
+
+    getMyKundaliBookings: async (_, { filter }, { user }) => {
+      try {
+        // 1. Authentication
+
+        if (!user?.id) {
+          throw new Error("Unauthorized: Please login to continue");
+        }
+
+        // 2. Extract filters
+
+        const {
+          page = 1,
+          limit = 10,
+          paymentStatus,
+          reportStatus,
+          search,
+          startDate,
+          endDate,
+        } = filter || {};
+
+        // 3. Pagination
+
+        const currentPage = Math.max(1, Number(page) || 1);
+
+        const pageLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+
+        const skip = (currentPage - 1) * pageLimit;
+
+        // 4. Build where condition
+
+        const where = {
+          userId: user.id,
+
+          ...(paymentStatus && {
+            paymentStatus,
+          }),
+
+          ...(reportStatus && {
+            reportStatus,
+          }),
+        };
+
+        // 5. Search filter
+
+        if (search?.trim()) {
+          const searchValue = search.trim();
+
+          where.OR = [
+            {
+              name: {
+                contains: searchValue,
+
+                mode: "insensitive",
+              },
+            },
+
+            {
+              productName: {
+                contains: searchValue,
+
+                mode: "insensitive",
+              },
+            },
+
+            {
+              id: {
+                contains: searchValue,
+
+                mode: "insensitive",
+              },
+            },
+          ];
+        }
+
+        // 6. Date filters
+
+        if (startDate || endDate) {
+          where.createdAt = {};
+
+          if (startDate) {
+            const start = new Date(startDate);
+
+            if (Number.isNaN(start.getTime())) {
+              throw new Error("Invalid startDate");
+            }
+
+            where.createdAt.gte = start;
+          }
+
+          if (endDate) {
+            const end = new Date(endDate);
+
+            if (Number.isNaN(end.getTime())) {
+              throw new Error("Invalid endDate");
+            }
+
+            if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+              end.setUTCHours(23, 59, 59, 999);
+            }
+
+            where.createdAt.lte = end;
+          }
+
+          if (
+            where.createdAt.gte &&
+            where.createdAt.lte &&
+            where.createdAt.gte > where.createdAt.lte
+          ) {
+            throw new Error("startDate cannot be after endDate");
+          }
+        }
+
+        // 7. Fetch bookings and total count
+
+        const [bookings, totalCount] = await Promise.all([
+          prisma.kundaliBooking.findMany({
+            where,
+
+            include: {
+              paymentOrders: {
+                orderBy: {
+                  createdAt: "desc",
+                },
+              },
+            },
+
+            orderBy: {
+              createdAt: "desc",
+            },
+
+            skip,
+
+            take: pageLimit,
+          }),
+
+          prisma.kundaliBooking.count({
+            where,
+          }),
+        ]);
+
+        // 8. Return response
+
+        return {
+          success: true,
+
+          message: "Kundali bookings fetched successfully",
+
+          data: bookings.map(formatKundaliBooking),
+
+          totalCount,
+
+          currentPage,
+
+          totalPages: Math.ceil(totalCount / pageLimit),
+        };
+      } catch (error) {
+        console.error("getMyKundaliBookings error:", error);
+
+        throw new Error(error.message || "Failed to fetch Kundali bookings");
       }
     },
   },
@@ -9723,5 +10419,136 @@ module.exports = {
 
       return enquiry;
     },
+    // =====================================================
+// CREATE KUNDALI BOOKING
+// =====================================================
+
+createKundaliBooking: async (_, { input }, context) => {
+  try {
+    // =====================================================
+    // 1. AUTHENTICATION
+    // =====================================================
+
+    if (!context.user?.id) {
+      throw new Error(
+        "Unauthorized: Please login to continue",
+      );
+    }
+
+    const userId = context.user.id;
+
+    // =====================================================
+    // 2. VALIDATE INPUT
+    // =====================================================
+
+    if (!input.kundaliProductId) {
+      throw new Error("Kundali product ID is required");
+    }
+
+    validateKundaliBirthDetails(input);
+
+    // =====================================================
+    // 3. VERIFY USER
+    // =====================================================
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+
+      select: {
+        id: true,
+      },
+    });
+
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    // =====================================================
+    // 4. FETCH KUNDALI PRODUCT
+    // =====================================================
+
+    const product = await prisma.kundaliProduct.findFirst({
+      where: {
+        id: input.kundaliProductId,
+
+        isActive: true,
+      },
+    });
+
+    if (!product) {
+      throw new Error(
+        "Kundali product not found or inactive",
+      );
+    }
+
+    // =====================================================
+    // 5. VALIDATE PRODUCT PRICE
+    // =====================================================
+
+    const amount = new Prisma.Decimal(product.price);
+
+    kundaliAmountToPaise(amount);
+
+    // =====================================================
+    // 6. CREATE KUNDALI BOOKING
+    // =====================================================
+
+    const booking = await prisma.kundaliBooking.create({
+      data: {
+        userId,
+
+        kundaliProductId: product.id,
+
+        // Birth details
+
+        name: input.name.trim(),
+
+        gender: input.gender?.trim() || null,
+
+        dob: input.dob,
+
+        tob: input.tob,
+
+        pob: input.pob.trim(),
+
+        latitude: input.latitude,
+
+        longitude: input.longitude,
+
+        timezone: input.timezone.trim(),
+
+        language: input.language || "en",
+
+        // Product snapshot
+
+        productName: product.name,
+
+        productCode: product.code,
+
+        amount,
+
+        // Default statuses
+
+        paymentStatus: "PENDING",
+
+        reportStatus: "PENDING",
+      },
+    });
+
+    // =====================================================
+    // 7. RETURN RESPONSE
+    // =====================================================
+
+    return formatKundaliBooking(booking);
+  } catch (error) {
+    console.error("createKundaliBooking error:", error);
+
+    throw new Error(
+      error.message || "Failed to create Kundali booking",
+    );
+  }
+},
   },
 };

@@ -33,7 +33,7 @@ module.exports = gql`
     stats: UserDashboardStats
     profileImage: String
     andriodVersion: String
-   deviceName: String
+    deviceName: String
   }
 
   type AuthPayload {
@@ -2026,14 +2026,177 @@ module.exports = gql`
   }
 
   type IntakeAppliedOffer {
-  id: ID!
-  userId: String!
-  chatId: String
-  appliedOffer: String
-  pricePerMin: Float
-  requestType: String
-  astrologerId: String
-}
+    id: ID!
+    userId: String!
+    chatId: String
+    appliedOffer: String
+    pricePerMin: Float
+    requestType: String
+    astrologerId: String
+  }
+  #----------START KUNDALI REPORT----------------------
+  enum PaymentOrderStatus {
+    CREATED
+    PAID
+    FAILED
+  }
+  enum KundaliReportStatus {
+    PENDING
+    GENERATING
+    READY
+    FAILED
+  }
+
+  type KundaliProduct {
+    id: ID!
+    name: String!
+    code: String!
+    description: String
+    image: String
+    price: Float!
+    isActive: Boolean!
+    createdAt: String
+    updatedAt: String
+  }
+
+  type KundaliBooking {
+    id: ID!
+
+    userId: String!
+    kundaliProductId: String!
+
+    name: String!
+    gender: String
+
+    dob: String!
+    tob: String!
+    pob: String!
+
+    latitude: Float!
+    longitude: Float!
+    timezone: String!
+
+    language: String!
+
+    productName: String!
+    productCode: String!
+
+    amount: Float!
+
+    paymentStatus: PaymentStatus!
+    reportStatus: KundaliReportStatus!
+
+    canDownload: Boolean!
+
+    downloadCount: Int!
+    lastDownloadedAt: String
+
+    paidAt: String
+    generatedAt: String
+
+    paymentOrders: [KundaliPaymentOrder!]!
+
+    createdAt: String
+    updatedAt: String
+  }
+
+  type KundaliPaymentOrder {
+    id: ID!
+
+    userId: String!
+    bookingId: String!
+
+    razorpayOrderId: String
+    razorpayPaymentId: String
+
+    totalAmount: Float!
+    payableAmount: Float!
+
+    currency: String!
+
+    status: PaymentOrderStatus!
+
+    paidAt: String
+    createdAt: String
+    updatedAt: String
+  }
+
+  input CreateKundaliBookingInput {
+    kundaliProductId: ID!
+
+    name: String!
+    gender: String
+
+    dob: String!
+    tob: String!
+    pob: String!
+
+    latitude: Float!
+    longitude: Float!
+    timezone: String!
+
+    language: String
+  }
+
+  input KundaliBookingFilterInput {
+    paymentStatus: PaymentStatus
+    reportStatus: KundaliReportStatus
+
+    page: Int
+    limit: Int
+  }
+
+  input VerifyKundaliPaymentInput {
+    razorpayOrderId: String!
+    razorpayPaymentId: String!
+    razorpaySignature: String!
+  }
+
+  type CreateKundaliOrderResponse {
+    success: Boolean!
+    message: String!
+
+    bookingId: ID!
+    paymentOrderId: ID!
+
+    razorpayOrderId: String!
+    razorpayKeyId: String!
+
+    amount: Float!
+    amountInPaise: Int!
+
+    currency: String!
+  }
+
+  type VerifyKundaliPaymentResponse {
+    success: Boolean!
+    message: String!
+
+    bookingId: ID!
+
+    paymentStatus: PaymentStatus!
+    reportStatus: KundaliReportStatus!
+
+    canDownload: Boolean!
+  }
+
+  type KundaliDownloadResponse {
+    success: Boolean!
+    message: String!
+
+    downloadUrl: String
+    expiresIn: Int
+  }
+
+  type KundaliBookingListResponse {
+    data: [KundaliBooking!]!
+
+    totalCount: Int!
+    totalPages: Int!
+    currentPage: Int!
+  }
+
+  #----------END KUNDALI REPORT----------------------
 
   type Query {
     # puja services
@@ -2184,22 +2347,36 @@ module.exports = gql`
       searchInput: MyLiveInteractionHistorySearchInput
     ): MyLiveInteractionHistoryResponse!
 
-     getIntakeAppliedOffer(roomId: String!): IntakeAppliedOffer!
-     getAstrologerProfile(id: ID!): Astrologer
+    getIntakeAppliedOffer(roomId: String!): IntakeAppliedOffer!
+    getAstrologerProfile(id: ID!): Astrologer
+
+    #-------START KUNDALI REPORT------
+
+    getKundaliProducts: [KundaliProduct!]!
+
+    getKundaliProduct(id: ID!): KundaliProduct!
+
+    getMyKundaliBookings(
+      filter: KundaliBookingFilterInput
+    ): KundaliBookingListResponse!
+
+    getKundaliBooking(bookingId: ID!): KundaliBooking!
+
+    getKundaliPaymentOrder(bookingId: ID!): KundaliPaymentOrder!
   }
 
   type Mutation {
     requestOtp(countryCode: String!, mobile: String!): OtpResponse!
-    
-   authWithOtp(
-    countryCode: String!
-    mobile: String!
-    otp: String!
-    source: String
-    andriodVersion: String
-    deviceName: String
-    playerId: String
-  ): AuthPayload
+
+    authWithOtp(
+      countryCode: String!
+      mobile: String!
+      otp: String!
+      source: String
+      andriodVersion: String
+      deviceName: String
+      playerId: String
+    ): AuthPayload
     refreshToken(token: String!): AuthPayload
     logout: Boolean
     deleteUser(id: ID!): Boolean
@@ -2290,5 +2467,19 @@ module.exports = gql`
     endLiveInteraction(requestId: ID!): LiveInteractionRequest!
 
     createHealingEnquiry(input: CreateHealingEnquiryInput!): HealingEnquiry!
+
+    #-------START KUNDALI REPORT------//
+    createKundaliBooking(input: CreateKundaliBookingInput!): KundaliBooking!
+    createKundaliOrder(
+      input: CreateKundaliBookingInput!
+    ): CreateKundaliOrderResponse!
+
+    retryKundaliPayment(bookingId: ID!): CreateKundaliOrderResponse!
+
+    verifyKundaliPayment(
+      input: VerifyKundaliPaymentInput!
+    ): VerifyKundaliPaymentResponse!
+
+    downloadKundali(bookingId: ID!): KundaliDownloadResponse!
   }
 `;
