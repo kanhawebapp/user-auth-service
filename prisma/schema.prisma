@@ -2262,16 +2262,11 @@ model KundaliBooking {
   id String @id @default(cuid())
 
   userId String
-  user   User @relation(
-    fields: [userId],
-    references: [id]
-  )
+  
+user   User @relation(fields: [userId], references: [id])
 
   kundaliProductId String
-  kundaliProduct   KundaliProduct @relation(
-    fields: [kundaliProductId],
-    references: [id]
-  )
+  kundaliProduct   KundaliProduct @relation(fields: [kundaliProductId],references: [id])
 
   // Birth details
   name   String
@@ -2326,16 +2321,10 @@ model KundaliPaymentOrder {
   id String @id @default(uuid())
 
   userId String
-  user   User @relation(
-    fields: [userId],
-    references: [id]
-  )
+  user   User @relation(fields: [userId],references: [id])
 
   bookingId String
-  booking   KundaliBooking @relation(
-    fields: [bookingId],
-    references: [id]
-  )
+  booking   KundaliBooking @relation(fields: [bookingId],references: [id])
 
   razorpayOrderId   String? @unique
   razorpayPaymentId String? @unique
