@@ -2047,17 +2047,22 @@ module.exports = gql`
     FAILED
   }
 
-  type KundaliProduct {
-    id: ID!
-    name: String!
-    code: String!
-    description: String
-    image: String
-    price: Float!
-    isActive: Boolean!
-    createdAt: String
-    updatedAt: String
-  }
+type KundaliProductResponse {
+  data: [KundaliProduct!]!
+  totalCount: Int!
+}
+
+type KundaliProduct {
+  id: ID!
+  name: String!
+  code: String!
+  description: String
+  image: String
+  price: Float!
+  isActive: Boolean!
+  createdAt: String
+  updatedAt: String
+}
 
   type KundaliBooking {
     id: ID!
@@ -2352,7 +2357,7 @@ module.exports = gql`
 
     #-------START KUNDALI REPORT------
 
-    getKundaliProducts: [KundaliProduct!]!
+     getKundaliProducts: KundaliProductResponse!
 
     getKundaliProduct(id: ID!): KundaliProduct!
 

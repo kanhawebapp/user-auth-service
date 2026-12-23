@@ -5467,11 +5467,7 @@ module.exports = {
         throw new Error(error.message || "Failed to fetch Kundali products");
       }
     },
-
-    // =====================================================
-    // GET SINGLE KUNDALI PRODUCT
-    // =====================================================
-
+    
     getKundaliProduct: async (_, { id }) => {
       try {
         if (!id) {
