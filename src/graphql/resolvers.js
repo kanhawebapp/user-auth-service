@@ -10776,12 +10776,9 @@ module.exports = {
         .toLowerCase();
 
       const allowedApplicability = [
-        "kundali",
-        "kundali_report",
-        "kundali_reports",
-        "report",
-        "reports",
-        "download_report",
+       
+        "kundali-report",
+       
       ];
 
       if (!allowedApplicability.includes(applicable)) {
