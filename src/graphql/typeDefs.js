@@ -2085,7 +2085,7 @@ type KundaliProduct {
 
     productName: String!
     productCode: String!
-
+    reportYear: Int
     amount: Float!
 
     paymentStatus: PaymentStatus!
