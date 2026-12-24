@@ -12331,7 +12331,7 @@ module.exports = {
 
     console.log("baseUrl=====================:2",baseUrl);
 
-    const apiUrl = `${baseUrl}/${apiEndpoint}`;
+    const apiUrl = `${baseUrl}`;
 
    console.log("apiUrl=====================:3",apiUrl);
     // =====================================================
