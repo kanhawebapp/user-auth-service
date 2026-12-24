@@ -2100,6 +2100,7 @@ model PujaPaymentOrder {
 enum BankPaymentServiceType {
   PUJA
   SERVICE
+  KUNDALI
 }
 
 model ServicesBankPaymentLog {
