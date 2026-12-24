@@ -11180,7 +11180,7 @@ module.exports = {
 
       serviceType: "KUNDALI",
 
-      paymentType: "KUNDALI",
+      
 
       couponCode: coupon?.code || "",
 
@@ -11192,7 +11192,6 @@ module.exports = {
 
       totalAmount: totalAmount.toString(),
 
-      gstAmount: gstAmount.toString(),
 
       payableAmount: payableAmount.toString(),
     };
