@@ -2201,7 +2201,50 @@ type KundaliProduct {
     totalPages: Int!
     currentPage: Int!
   }
+  
+  input CreateDownloadReportOrderInput {
+  bookingId: ID!
+}
 
+input VerifyKundaliPaymentInput {
+  razorpayOrderId: String!
+  razorpayPaymentId: String!
+  razorpaySignature: String!
+}
+  type CreateDownloadReportOrderResponse {
+  success: Boolean!
+  message: String!
+
+  orderId: String!
+  paymentOrderId: ID!
+
+  currency: String!
+
+  bookingId: ID!
+  kundaliProductId: ID!
+
+  productName: String!
+  productCode: String!
+
+  reportYear: Int
+
+  totalAmount: Float!
+
+  gstRate: Float!
+  gstAmount: Float!
+
+  payableAmount: Float!
+
+  amount: Int!
+
+  razorpayKeyId: String!
+}
+
+type VerifyKundaliPaymentResponse {
+  success: Boolean!
+  message: String!
+  booking: KundaliBooking!
+}
   #----------END KUNDALI REPORT----------------------
 
   type Query {
@@ -2481,11 +2524,14 @@ type KundaliProduct {
     ): CreateKundaliOrderResponse!
 
     retryKundaliPayment(bookingId: ID!): CreateKundaliOrderResponse!
-
-    verifyKundaliPayment(
-      input: VerifyKundaliPaymentInput!
-    ): VerifyKundaliPaymentResponse!
+verifyKundaliPayment(
+  input: VerifyKundaliPaymentInput!
+): VerifyKundaliPaymentResponse!
 
     downloadKundali(bookingId: ID!): KundaliDownloadResponse!
+
+    createDownloadReportOrder(
+  input: CreateDownloadReportOrderInput!
+): CreateDownloadReportOrderResponse!
   }
 `;

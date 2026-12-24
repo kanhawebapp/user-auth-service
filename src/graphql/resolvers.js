@@ -447,17 +447,25 @@ const getAstrologerList = async (searchInput = {}, userId = null) => {
 // =====================================================
 
 const kundaliAmountToPaise = (amount) => {
-  const value = new Prisma.Decimal(amount).mul(100);
+  const numericAmount = Number(amount);
+
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    throw new Error("Invalid Kundali payment amount");
+  }
+
+  const scaledAmount = numericAmount * 100;
+  const amountInPaise = Math.round(scaledAmount);
 
   if (
-    !value.isInteger() ||
-    value.lte(0) ||
-    value.gt(2147483647)
+    !Number.isSafeInteger(amountInPaise) ||
+    amountInPaise <= 0 ||
+    amountInPaise > 2147483647 ||
+    Math.abs(scaledAmount - amountInPaise) > 0.000001
   ) {
     throw new Error("Invalid Kundali payment amount");
   }
 
-  return value.toNumber();
+  return amountInPaise;
 };
 
 // =====================================================
@@ -5546,42 +5554,90 @@ module.exports = {
     // GET KUNDALI PAYMENT ORDER
     // =====================================================
 
-    getKundaliPaymentOrder: async (_, { bookingId }, { user }) => {
-      try {
-        if (!user?.id) {
-          throw new Error("Unauthorized");
-        }
+    getKundaliPaymentOrder: async (_, { bookingId }, context) => {
+  try {
+    // =====================================================
+    // 1. AUTHENTICATION
+    // =====================================================
 
-        if (!bookingId) {
-          throw new Error("Booking ID is required");
-        }
+    if (!context.user?.id) {
+      throw new Error("Unauthorized");
+    }
 
-        const paymentOrder = await prisma.kundaliPaymentOrder.findFirst({
+    const userId = context.user.id;
+
+    if (!bookingId) {
+      throw new Error("Booking ID is required");
+    }
+
+    // =====================================================
+    // 2. VERIFY BOOKING OWNER
+    // =====================================================
+
+    const booking = await prisma.kundaliBooking.findFirst({
+      where: {
+        id: bookingId,
+        userId,
+      },
+    });
+
+    if (!booking) {
+      throw new Error("Kundali booking not found");
+    }
+
+    // =====================================================
+    // 3. FETCH PAYMENT ORDER
+    // =====================================================
+
+    let paymentOrder =
+      await prisma.kundaliPaymentOrder.findFirst({
+        where: {
+          bookingId,
+          userId,
+          status: "PAID",
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
+
+    if (!paymentOrder) {
+      paymentOrder =
+        await prisma.kundaliPaymentOrder.findFirst({
           where: {
             bookingId,
-
-            userId: user.id,
+            userId,
           },
-
           orderBy: {
             createdAt: "desc",
           },
         });
+    }
 
-        if (!paymentOrder) {
-          throw new Error("Kundali payment order not found");
-        }
+    if (!paymentOrder) {
+      throw new Error(
+        "Kundali payment order not found",
+      );
+    }
 
-        return formatKundaliPaymentOrder(paymentOrder);
-      } catch (error) {
-        console.error("getKundaliPaymentOrder error:", error);
+    // =====================================================
+    // 4. RETURN RESPONSE
+    // =====================================================
 
-        throw new Error(
-          error.message || "Failed to fetch Kundali payment order",
-        );
-      }
-    },
+    return formatKundaliPaymentOrder(paymentOrder);
 
+  } catch (error) {
+    console.error(
+      "getKundaliPaymentOrder error:",
+      error,
+    );
+
+    throw new Error(
+      error.message ||
+        "Failed to fetch Kundali payment order",
+    );
+  }
+},
     // =====================================================
     // GET MY KUNDALI BOOKINGS
     // =====================================================
@@ -10425,40 +10481,43 @@ createKundaliBooking: async (_, { input }, context) => {
     // 1. AUTHENTICATION
     // =====================================================
 
-    if (!context.user?.id) {
-      throw new Error(
-        "Unauthorized: Please login to continue",
+    const user = context?.user;
+
+    if (!user?.id) {
+      throw new GraphQLError(
+        "Please login to download Kundali report",
       );
     }
-
-    const userId = context.user.id;
 
     // =====================================================
     // 2. VALIDATE INPUT
     // =====================================================
 
     if (!input?.kundaliProductId) {
-      throw new Error("Kundali product ID is required");
+      throw new GraphQLError(
+        "Kundali product ID is required",
+      );
     }
 
     validateKundaliBirthDetails(input);
 
     // =====================================================
-    // 3. VERIFY USER
+    // 3. VERIFY AUTHENTICATED USER
     // =====================================================
 
-    const user = await prisma.user.findUnique({
+    const dbUser = await prisma.user.findUnique({
       where: {
-        id: userId,
+        id: user.id,
       },
-
       select: {
         id: true,
       },
     });
 
-    if (!user) {
-      throw new Error("User not found");
+    if (!dbUser) {
+      throw new GraphQLError(
+        "Authenticated user not found",
+      );
     }
 
     // =====================================================
@@ -10468,13 +10527,12 @@ createKundaliBooking: async (_, { input }, context) => {
     const product = await prisma.kundaliProduct.findFirst({
       where: {
         id: input.kundaliProductId,
-
         isActive: true,
       },
     });
 
     if (!product) {
-      throw new Error(
+      throw new GraphQLError(
         "Kundali product not found or inactive",
       );
     }
@@ -10487,41 +10545,46 @@ createKundaliBooking: async (_, { input }, context) => {
       .trim()
       .toUpperCase();
 
-    const isVarshaphal = productCode === "VARSHAPHAL";
+    const isVarshaphal = [
+      "VR",
+      "VARSHAPHAL",
+      "VARSHAPHAL_REPORT",
+    ].includes(productCode);
 
     let reportYear = null;
 
     if (isVarshaphal) {
-      // Report year is mandatory for Varshaphal
-
       if (input.reportYear == null) {
-        throw new Error(
+        throw new GraphQLError(
           "Report year is required for Varshaphal report",
         );
       }
-
-      // Validate selected year
 
       if (
         !Number.isInteger(input.reportYear) ||
         input.reportYear < 1900 ||
         input.reportYear > 2100
       ) {
-        throw new Error("Invalid report year");
+        throw new GraphQLError("Invalid report year");
       }
 
       reportYear = input.reportYear;
     }
 
-    console.log("Kundali Product Code:", productCode);
-    console.log("Is Varshaphal Report:", isVarshaphal);
-    console.log("Selected Report Year:", reportYear);
-
     // =====================================================
-    // 6. VALIDATE PRODUCT PRICE
+    // 6. FETCH PRODUCT PRICE FROM DATABASE
     // =====================================================
 
-    const amount = new Prisma.Decimal(product.price);
+    const amount = Number(product.price);
+
+    if (
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      throw new GraphQLError(
+        "Invalid Kundali product price",
+      );
+    }
 
     kundaliAmountToPaise(amount);
 
@@ -10531,13 +10594,11 @@ createKundaliBooking: async (_, { input }, context) => {
 
     const booking = await prisma.kundaliBooking.create({
       data: {
-        userId,
+        userId: dbUser.id,
 
         kundaliProductId: product.id,
 
-        // -------------------------------------------------
-        // BIRTH DETAILS
-        // -------------------------------------------------
+        // Birth details
 
         name: input.name.trim(),
 
@@ -10557,29 +10618,21 @@ createKundaliBooking: async (_, { input }, context) => {
 
         language: input.language || "en",
 
-        // -------------------------------------------------
-        // PRODUCT SNAPSHOT
-        // -------------------------------------------------
+        // Product snapshot
 
         productName: product.name,
 
         productCode: product.code,
 
-        // -------------------------------------------------
-        // REPORT YEAR (OPTIONAL)
-        // -------------------------------------------------
+        // Report year
 
         reportYear,
 
-        // -------------------------------------------------
-        // BOOKING AMOUNT
-        // -------------------------------------------------
+        // Original product amount
 
         amount,
 
-        // -------------------------------------------------
-        // DEFAULT STATUSES
-        // -------------------------------------------------
+        // Default statuses
 
         paymentStatus: "PENDING",
 
@@ -10587,16 +10640,541 @@ createKundaliBooking: async (_, { input }, context) => {
       },
     });
 
+    console.log("Kundali booking created:", {
+      bookingId: booking.id,
+      userId: booking.userId,
+      productCode: booking.productCode,
+      reportYear: booking.reportYear,
+      amount,
+    });
+
     // =====================================================
     // 8. RETURN RESPONSE
     // =====================================================
 
     return formatKundaliBooking(booking);
+
   } catch (error) {
     console.error("createKundaliBooking error:", error);
 
     throw new Error(
       error.message || "Failed to create Kundali booking",
+    );
+  }
+},
+createDownloadReportOrder: async (_, { input }, context) => {
+  let lockKey = null;
+  let lockToken = null;
+  let lockAcquired = false;
+
+  try {
+    // =====================================================
+    // 1. AUTHENTICATE USER
+    // =====================================================
+
+    if (!context.user?.id) {
+      throw new Error("Unauthorized");
+    }
+
+    const userId = context.user.id;
+
+    const bookingId = input?.bookingId?.trim();
+
+    if (!bookingId) {
+      throw new Error("Booking ID is required");
+    }
+
+    // =====================================================
+    // 2. PREVENT CONCURRENT PAYMENT ORDER CREATION
+    // =====================================================
+
+    lockKey = `kundali:payment:lock:${bookingId}`;
+
+    lockToken = uuidv4();
+
+    const lock = await redis.set(
+      lockKey,
+      lockToken,
+      "EX",
+      120,
+      "NX",
+    );
+
+    if (lock !== "OK") {
+      throw new Error(
+        "Payment order is being processed. Please try again.",
+      );
+    }
+
+    lockAcquired = true;
+
+    // =====================================================
+    // 3. FETCH KUNDALI BOOKING
+    // =====================================================
+
+    const booking = await prisma.kundaliBooking.findFirst({
+      where: {
+        id: bookingId,
+        userId,
+      },
+    });
+
+    if (!booking) {
+      throw new Error("Kundali booking not found");
+    }
+
+    // =====================================================
+    // 4. VALIDATE PAYMENT STATUS
+    // =====================================================
+
+    if (booking.paymentStatus === "SUCCESS") {
+      throw new Error(
+        "Kundali booking is already paid",
+      );
+    }
+
+    const paidOrder =
+      await prisma.kundaliPaymentOrder.findFirst({
+        where: {
+          bookingId: booking.id,
+          userId,
+          status: "PAID",
+        },
+        select: {
+          id: true,
+        },
+      });
+
+    if (paidOrder) {
+      throw new Error(
+        "Payment has already been completed for this booking",
+      );
+    }
+
+    // =====================================================
+    // 5. CALCULATE ORIGINAL AMOUNT FROM DATABASE
+    // =====================================================
+
+    const totalAmount = Number(booking.amount);
+
+    if (
+      !Number.isFinite(totalAmount) ||
+      totalAmount <= 0
+    ) {
+      throw new Error("Invalid Kundali booking amount");
+    }
+
+    // =====================================================
+    // 6. CALCULATE GST
+    // =====================================================
+
+    const GST_RATE = 18;
+
+    const totalAmountPaise =
+      kundaliAmountToPaise(totalAmount);
+
+    const gstAmountPaise = Math.round(
+      (totalAmountPaise * GST_RATE) / 100,
+    );
+
+    const razorpayAmount =
+      totalAmountPaise + gstAmountPaise;
+
+    const gstAmount = gstAmountPaise / 100;
+
+    const payableAmount = razorpayAmount / 100;
+
+    kundaliAmountToPaise(payableAmount);
+
+    // =====================================================
+    // 7. CHECK EXISTING PAYMENT ORDER
+    // =====================================================
+
+    const existingOrder =
+      await prisma.kundaliPaymentOrder.findFirst({
+        where: {
+          bookingId: booking.id,
+          userId,
+          status: "CREATED",
+        },
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
+
+    if (existingOrder?.razorpayOrderId) {
+      const gatewayOrder = await razorpay.orders.fetch(
+        existingOrder.razorpayOrderId,
+      );
+
+      if (gatewayOrder.status === "paid") {
+        throw new Error(
+          "Payment already received. Please wait for confirmation.",
+        );
+      }
+
+      if (
+        Number(existingOrder.totalAmount) === totalAmount &&
+        Number(existingOrder.payableAmount) === payableAmount &&
+        Number(gatewayOrder.amount) === razorpayAmount &&
+        gatewayOrder.currency === "INR" &&
+        Number(gatewayOrder.amount_paid) === 0 &&
+        ["created", "attempted"].includes(
+          gatewayOrder.status,
+        )
+      ) {
+        return {
+          success: true,
+
+          message:
+            "Existing download report payment order retrieved",
+
+          orderId: existingOrder.razorpayOrderId,
+
+          paymentOrderId: existingOrder.id,
+
+          currency: existingOrder.currency,
+
+          bookingId: booking.id,
+
+          kundaliProductId: booking.kundaliProductId,
+
+          productName: booking.productName,
+
+          productCode: booking.productCode,
+
+          reportYear: booking.reportYear ?? null,
+
+          totalAmount,
+
+          gstRate: GST_RATE,
+
+          gstAmount,
+
+          payableAmount,
+
+          amount: razorpayAmount,
+
+          razorpayKeyId: process.env.RAZORPAY_KEY_ID,
+        };
+      }
+
+      // Avoid creating another payable order when an
+      // existing gateway order requires reconciliation.
+
+      throw new Error(
+        "Existing payment order requires verification",
+      );
+    }
+
+    if (existingOrder) {
+      throw new Error(
+        "Previous payment order is awaiting reconciliation",
+      );
+    }
+
+    // =====================================================
+    // 8. CREATE LOCAL PAYMENT ORDER
+    // =====================================================
+
+    const paymentOrder =
+      await prisma.kundaliPaymentOrder.create({
+        data: {
+          userId,
+
+          bookingId: booking.id,
+
+          totalAmount,
+
+          payableAmount,
+
+          currency: "INR",
+
+          status: "CREATED",
+        },
+      });
+
+    // =====================================================
+    // 9. PREPARE RAZORPAY NOTES
+    // =====================================================
+
+    const notes = {
+      bookingId: booking.id,
+
+      paymentOrderId: paymentOrder.id,
+
+      kundaliProductId: booking.kundaliProductId,
+
+      productName: booking.productName,
+
+      productCode: booking.productCode,
+
+      userId,
+
+      serviceType: "KUNDALI",
+
+      paymentType: "KUNDALI",
+
+      totalAmount: totalAmount.toString(),
+
+      gstAmount: gstAmount.toString(),
+
+      payableAmount: payableAmount.toString(),
+
+      ...(booking.reportYear != null && {
+        reportYear: booking.reportYear.toString(),
+      }),
+    };
+
+    // =====================================================
+    // 10. CREATE RAZORPAY ORDER
+    // =====================================================
+
+    let razorpayOrder;
+
+    try {
+      razorpayOrder = await razorpay.orders.create({
+        amount: razorpayAmount,
+
+        currency: "INR",
+
+        receipt: paymentOrder.id,
+
+        notes,
+      });
+
+    } catch (gatewayError) {
+      // Do not automatically create another gateway order.
+      // The original request may have reached Razorpay.
+
+      await prisma.kundaliPaymentOrder.update({
+        where: {
+          id: paymentOrder.id,
+        },
+        data: {
+          failureReason:
+            "Gateway order creation requires verification",
+        },
+      });
+
+      throw gatewayError;
+    }
+
+    // =====================================================
+    // 11. SAVE RAZORPAY ORDER ID
+    // =====================================================
+
+    const updatedPaymentOrder =
+      await prisma.kundaliPaymentOrder.update({
+        where: {
+          id: paymentOrder.id,
+        },
+        data: {
+          razorpayOrderId: razorpayOrder.id,
+
+          failureReason: null,
+        },
+      });
+
+    console.log("Download report payment order created:", {
+      paymentOrderId: updatedPaymentOrder.id,
+
+      razorpayOrderId: razorpayOrder.id,
+
+      bookingId: booking.id,
+
+      productCode: booking.productCode,
+
+      reportYear: booking.reportYear,
+
+      totalAmount,
+
+      gstAmount,
+
+      payableAmount,
+    });
+
+    // =====================================================
+    // 12. RETURN RESPONSE
+    // =====================================================
+
+    return {
+      success: true,
+
+      message:
+        "Download report payment order created successfully",
+
+      orderId: razorpayOrder.id,
+
+      paymentOrderId: updatedPaymentOrder.id,
+
+      currency: "INR",
+
+      bookingId: booking.id,
+
+      kundaliProductId: booking.kundaliProductId,
+
+      productName: booking.productName,
+
+      productCode: booking.productCode,
+
+      reportYear: booking.reportYear ?? null,
+
+      totalAmount,
+
+      gstRate: GST_RATE,
+
+      gstAmount,
+
+      payableAmount,
+
+      // Razorpay amount in paise
+
+      amount: razorpayAmount,
+
+      razorpayKeyId: process.env.RAZORPAY_KEY_ID,
+    };
+
+  } catch (error) {
+    console.error(
+      "createDownloadReportOrder error:",
+      error,
+    );
+
+    throw new Error(
+      error.message ||
+        "Failed to create download report payment order",
+    );
+
+  } finally {
+    // =====================================================
+    // 13. RELEASE REDIS LOCK
+    // =====================================================
+
+    if (lockAcquired && lockKey && lockToken) {
+      try {
+        await redis.eval(
+          `
+          if redis.call("GET", KEYS[1]) == ARGV[1] then
+            return redis.call("DEL", KEYS[1])
+          else
+            return 0
+          end
+          `,
+          1,
+          lockKey,
+          lockToken,
+        );
+
+      } catch (redisError) {
+        console.error(
+          "Kundali payment lock release error:",
+          redisError.message,
+        );
+      }
+    }
+  }
+},
+verifyKundaliPayment: async (_, { input }, context) => {
+  try {
+    // =====================================================
+    // 1. AUTHENTICATION
+    // =====================================================
+
+    if (!context.user?.id) {
+      throw new Error("Unauthorized");
+    }
+
+    const userId = context.user.id;
+
+    const {
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+    } = input;
+
+    // =====================================================
+    // 2. VALIDATE INPUT
+    // =====================================================
+
+    if (
+      !razorpayOrderId ||
+      !razorpayPaymentId ||
+      !razorpaySignature
+    ) {
+      throw new Error("Payment details are required");
+    }
+
+    // =====================================================
+    // 3. FETCH LOCAL PAYMENT ORDER
+    // =====================================================
+
+    const paymentOrder =
+      await prisma.kundaliPaymentOrder.findFirst({
+        where: {
+          razorpayOrderId,
+          userId,
+        },
+      });
+
+    if (!paymentOrder) {
+      throw new Error(
+        "Kundali payment order not found",
+      );
+    }
+
+    // =====================================================
+    // 4. VERIFY RAZORPAY SIGNATURE
+    // =====================================================
+
+    const isValidSignature =
+      verifyKundaliRazorpaySignature({
+        razorpayOrderId: paymentOrder.razorpayOrderId,
+
+        razorpayPaymentId,
+
+        razorpaySignature,
+      });
+
+    if (!isValidSignature) {
+      throw new Error(
+        "Invalid Razorpay payment signature",
+      );
+    }
+
+    // =====================================================
+    // 5. CONFIRM CAPTURED PAYMENT
+    // =====================================================
+
+    const booking = await confirmCapturedKundaliPayment({
+      razorpayOrderId: paymentOrder.razorpayOrderId,
+
+      razorpayPaymentId,
+
+      userId,
+    });
+
+    // =====================================================
+    // 6. RETURN RESPONSE
+    // =====================================================
+
+    return {
+      success: true,
+
+      message: "Kundali payment verified successfully",
+
+      booking: formatKundaliBooking(booking),
+    };
+
+  } catch (error) {
+    console.error(
+      "verifyKundaliPayment error:",
+      error,
+    );
+
+    throw new Error(
+      error.message ||
+        "Failed to verify Kundali payment",
     );
   }
 },
