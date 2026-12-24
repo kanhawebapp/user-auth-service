@@ -984,6 +984,7 @@ model Coupon {
   couponRedemptions CouponRedemption[]
   pujaPaymentOrders PujaPaymentOrder[] @relation("CouponPujaPaymentOrders")
   servicePaymentOrders ServicePaymentOrder[] @relation("CouponServicePaymentOrders")
+  kundaliPaymentOrders KundaliPaymentOrder[]
 }
 
 model Message {
@@ -1750,6 +1751,12 @@ model CouponRedemption {
   pujaPaymentOrder     PujaPaymentOrder?    @relation(fields: [pujaPaymentOrderId], references: [id])
   discount Float
 
+  kundaliPaymentOrderId String?
+
+kundaliPaymentOrder KundaliPaymentOrder? @relation(fields: [kundaliPaymentOrderId], references: [id])
+
+@@index([kundaliPaymentOrderId])
+
   createdAt DateTime @default(now())
 }
 
@@ -2323,30 +2330,44 @@ model KundaliPaymentOrder {
   id String @id @default(uuid())
 
   userId String
-  user   User @relation(fields: [userId],references: [id])
+  user   User @relation(fields: [userId], references: [id])
 
   bookingId String
-  booking   KundaliBooking @relation(fields: [bookingId],references: [id])
+  booking   KundaliBooking @relation(fields: [bookingId], references: [id])
 
   razorpayOrderId   String? @unique
   razorpayPaymentId String? @unique
 
+  // Payment amount
+
   totalAmount   Decimal @db.Decimal(12, 2)
   payableAmount Decimal @db.Decimal(12, 2)
+
+  // Coupon information
+
+  couponId String?
+  coupon   Coupon? @relation(fields: [couponId], references: [id])
+
+  discount Decimal @default(0) @db.Decimal(12, 2)
+  cashback Decimal @default(0) @db.Decimal(12, 2)
+
+  couponRedemptions CouponRedemption[]
+
+  // Payment status
 
   currency String @default("INR")
 
   status PaymentOrderStatus @default(CREATED)
 
   failureReason String?
-
-  paidAt DateTime?
+  paidAt        DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@index([bookingId])
+  @@index([couponId])
   @@index([status])
   @@index([createdAt])
 }

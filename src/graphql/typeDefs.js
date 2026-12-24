@@ -2202,8 +2202,9 @@ type KundaliProduct {
     currentPage: Int!
   }
   
-  input CreateDownloadReportOrderInput {
+ input CreateDownloadReportOrderInput {
   bookingId: ID!
+  couponCode: String
 }
 
 input VerifyKundaliPaymentInput {
@@ -2211,7 +2212,8 @@ input VerifyKundaliPaymentInput {
   razorpayPaymentId: String!
   razorpaySignature: String!
 }
-  type CreateDownloadReportOrderResponse {
+
+ type CreateDownloadReportOrderResponse {
   success: Boolean!
   message: String!
 
@@ -2228,7 +2230,14 @@ input VerifyKundaliPaymentInput {
 
   reportYear: Int
 
+  couponId: ID
+  couponCode: String
+
   totalAmount: Float!
+
+  discount: Float!
+  cashback: Float!
+  discountedPrice: Float!
 
   gstRate: Float!
   gstAmount: Float!
