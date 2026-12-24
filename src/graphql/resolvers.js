@@ -10662,6 +10662,8 @@ createKundaliBooking: async (_, { input }, context) => {
     );
   }
 },
+
+
 createDownloadReportOrder: async (_, { input }, context) => {
   let lockKey = null;
   let lockToken = null;
@@ -11075,6 +11077,7 @@ createDownloadReportOrder: async (_, { input }, context) => {
     }
   }
 },
+
 verifyKundaliPayment: async (_, { input }, context) => {
   try {
     // =====================================================
@@ -11176,6 +11179,419 @@ verifyKundaliPayment: async (_, { input }, context) => {
       error.message ||
         "Failed to verify Kundali payment",
     );
+  }
+},
+
+verifyKundaliReportCoupon: async (_, { input }, context) => {
+  try {
+    // =====================================================
+    // 1. AUTHENTICATION
+    // =====================================================
+
+    if (!context.user?.id) {
+      throw new Error(
+        "Unauthorized: Please login to apply coupon",
+      );
+    }
+
+    const userId = context.user.id;
+
+    const { bookingId, couponCode } = input;
+
+    // =====================================================
+    // 2. VALIDATE INPUT
+    // =====================================================
+
+    if (!bookingId?.trim()) {
+      throw new Error("Booking ID is required");
+    }
+
+    if (!couponCode?.trim()) {
+      throw new Error("Coupon code is required");
+    }
+
+    // =====================================================
+    // 3. FETCH KUNDALI BOOKING
+    // =====================================================
+
+    const booking = await prisma.kundaliBooking.findFirst({
+      where: {
+        id: bookingId.trim(),
+        userId,
+      },
+    });
+
+    if (!booking) {
+      throw new Error("Kundali report booking not found");
+    }
+
+    // =====================================================
+    // 4. CHECK BOOKING PAYMENT STATUS
+    // =====================================================
+
+    if (booking.paymentStatus === "SUCCESS") {
+      throw new Error(
+        "Cannot apply a coupon to an already paid booking",
+      );
+    }
+
+    const paidOrder = await prisma.kundaliPaymentOrder.findFirst({
+      where: {
+        bookingId: booking.id,
+        userId,
+        status: "PAID",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (paidOrder) {
+      throw new Error(
+        "Payment has already been completed for this booking",
+      );
+    }
+
+    // =====================================================
+    // 5. ORIGINAL KUNDALI REPORT AMOUNT
+    // =====================================================
+
+    const originalAmount = Number(booking.amount || 0);
+
+    if (
+      !Number.isFinite(originalAmount) ||
+      originalAmount <= 0
+    ) {
+      throw new Error("Invalid Kundali report amount");
+    }
+
+    const originalAmountPaise =
+      kundaliAmountToPaise(originalAmount);
+
+    // =====================================================
+    // 6. FIND COUPON
+    // =====================================================
+
+    const normalizedCode = couponCode.trim().toUpperCase();
+
+    const coupon = await prisma.coupon.findUnique({
+      where: {
+        code: normalizedCode,
+      },
+    });
+
+    if (!coupon) {
+      throw new Error("Invalid coupon code");
+    }
+
+    // =====================================================
+    // 7. CHECK COUPON STATUS
+    // =====================================================
+
+    if (!coupon.status) {
+      throw new Error("Coupon is currently inactive");
+    }
+
+    // =====================================================
+    // 8. CHECK COUPON VISIBILITY
+    // =====================================================
+
+    if (coupon.visibility !== "VISIBLE") {
+      throw new Error("Coupon is currently not available");
+    }
+
+    // =====================================================
+    // 9. CHECK COUPON VALIDITY DATES
+    // =====================================================
+
+    const now = new Date();
+
+    if (
+      coupon.startDate &&
+      new Date(coupon.startDate) > now
+    ) {
+      throw new Error(
+        `Coupon is not active yet. Valid from ${new Date(
+          coupon.startDate,
+        ).toLocaleDateString()}`,
+      );
+    }
+
+    if (
+      coupon.endDate &&
+      new Date(coupon.endDate) < now
+    ) {
+      throw new Error(
+        `Coupon expired on ${new Date(
+          coupon.endDate,
+        ).toLocaleDateString()}`,
+      );
+    }
+
+    // =====================================================
+    // 10. CHECK KUNDALI REPORT APPLICABILITY
+    // =====================================================
+
+    const applicable = coupon.applicable
+      ?.trim()
+      .toLowerCase();
+
+    const allowedApplicability = [
+      "kundali",
+      "kundali_report",
+      "kundali_reports",
+      "report",
+      "reports",
+      "download_report",
+    ];
+
+    if (
+      !applicable ||
+      !allowedApplicability.includes(applicable)
+    ) {
+      throw new Error(
+        "This coupon is not applicable to Kundali reports",
+      );
+    }
+
+    // =====================================================
+    // 11. CHECK GLOBAL REDEMPTION LIMIT
+    // =====================================================
+
+    if (
+      coupon.redeemLimit != null &&
+      Number(coupon.usedCount || 0) >=
+        Number(coupon.redeemLimit)
+    ) {
+      throw new Error(
+        "Coupon redemption limit has been reached",
+      );
+    }
+
+    // =====================================================
+    // 12. CHECK MINIMUM ORDER AMOUNT
+    // =====================================================
+
+    if (
+      coupon.minOrderAmount != null &&
+      originalAmount < Number(coupon.minOrderAmount)
+    ) {
+      throw new Error(
+        `Minimum order amount of ₹${coupon.minOrderAmount} is required for this coupon`,
+      );
+    }
+
+    // =====================================================
+    // 13. CHECK USER REDEMPTION
+    // =====================================================
+
+    const alreadyRedeemed =
+      await prisma.couponRedemption.findFirst({
+        where: {
+          couponId: coupon.id,
+          userId,
+        },
+      });
+
+    if (alreadyRedeemed) {
+      throw new Error("You have already used this coupon");
+    }
+
+    // =====================================================
+    // 14. VALIDATE COUPON CONFIGURATION
+    // =====================================================
+
+    const percentage = Number(coupon.percentage ?? 0);
+
+    const flatAmount =
+      coupon.flatAmount != null
+        ? Number(coupon.flatAmount)
+        : null;
+
+    const maxDiscount =
+      coupon.maxDiscount != null
+        ? Number(coupon.maxDiscount)
+        : null;
+
+    if (
+      !Number.isFinite(percentage) ||
+      percentage < 0 ||
+      percentage > 100
+    ) {
+      throw new Error("Invalid coupon percentage");
+    }
+
+    if (
+      flatAmount != null &&
+      (!Number.isFinite(flatAmount) || flatAmount < 0)
+    ) {
+      throw new Error("Invalid coupon flat amount");
+    }
+
+    if (
+      maxDiscount != null &&
+      (!Number.isFinite(maxDiscount) || maxDiscount < 0)
+    ) {
+      throw new Error("Invalid maximum discount");
+    }
+
+    // =====================================================
+    // 15. CALCULATE DISCOUNT AND CASHBACK
+    // =====================================================
+
+    let discount = 0;
+    let cashback = 0;
+
+    if (coupon.type === "DISCOUNT") {
+      // Percentage discount
+
+      discount = (originalAmount * percentage) / 100;
+
+      // Flat discount takes precedence
+
+      if (flatAmount != null) {
+        discount = flatAmount;
+      }
+
+      // Apply maximum discount
+
+      if (maxDiscount != null) {
+        discount = Math.min(discount, maxDiscount);
+      }
+
+      // Discount cannot exceed original report amount
+
+      discount = Math.min(discount, originalAmount);
+
+    } else if (coupon.type === "CASHBACK") {
+      // Cashback does not reduce the payable amount
+
+      cashback = (originalAmount * percentage) / 100;
+
+      // Apply maximum cashback
+
+      if (maxDiscount != null) {
+        cashback = Math.min(cashback, maxDiscount);
+      }
+
+      cashback = Math.min(cashback, originalAmount);
+
+    } else {
+      throw new Error("Unsupported coupon type");
+    }
+
+    // =====================================================
+    // 16. CONVERT AMOUNTS INTO PAISE
+    // =====================================================
+
+    const discountPaise = Math.round(discount * 100);
+
+    const cashbackPaise = Math.round(cashback * 100);
+
+    // =====================================================
+    // 17. CALCULATE PRICE AFTER DISCOUNT
+    // =====================================================
+
+    const discountedPricePaise = Math.max(
+      0,
+      originalAmountPaise - discountPaise,
+    );
+
+    // =====================================================
+    // 18. CALCULATE GST
+    // GST is calculated after discount
+    // =====================================================
+
+    const GST_RATE = 18;
+
+    const gstAmountPaise = Math.round(
+      (discountedPricePaise * GST_RATE) / 100,
+    );
+
+    // =====================================================
+    // 19. CALCULATE FINAL PAYABLE AMOUNT
+    // =====================================================
+
+    const payableAmountPaise =
+      discountedPricePaise + gstAmountPaise;
+
+    // Current Razorpay flow requires a positive amount.
+
+    if (payableAmountPaise <= 0) {
+      throw new Error(
+        "This coupon requires a free booking flow, which is not currently supported",
+      );
+    }
+
+    kundaliAmountToPaise(payableAmountPaise / 100);
+
+    // =====================================================
+    // 20. RETURN RESPONSE
+    // =====================================================
+
+    return {
+      success: true,
+
+      message: "Kundali report coupon verified successfully",
+
+      coupon: {
+        ...coupon,
+
+        percentage:
+          coupon.percentage != null
+            ? Number(coupon.percentage)
+            : null,
+
+        flatAmount,
+
+        maxDiscount,
+
+        minOrderAmount:
+          coupon.minOrderAmount != null
+            ? Number(coupon.minOrderAmount)
+            : null,
+      },
+
+      originalAmount: originalAmountPaise / 100,
+
+      discount: discountPaise / 100,
+
+      discountedPrice: discountedPricePaise / 100,
+
+      gstAmount: gstAmountPaise / 100,
+
+      cashback: cashbackPaise / 100,
+
+      payableAmount: payableAmountPaise / 100,
+    };
+
+  } catch (error) {
+    console.error(
+      "Kundali report coupon verification error:",
+      error,
+    );
+
+    return {
+      success: false,
+
+      message:
+        error.message ||
+        "Failed to verify Kundali report coupon",
+
+      coupon: null,
+
+      originalAmount: 0,
+
+      discount: 0,
+
+      discountedPrice: 0,
+
+      gstAmount: 0,
+
+      cashback: 0,
+
+      payableAmount: 0,
+    };
   }
 },
   },

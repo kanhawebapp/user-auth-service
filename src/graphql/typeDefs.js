@@ -2245,6 +2245,25 @@ type VerifyKundaliPaymentResponse {
   message: String!
   booking: KundaliBooking!
 }
+
+input VerifyKundaliReportCouponInput {
+  bookingId: ID!
+  couponCode: String!
+}
+
+type VerifyKundaliReportCouponResponse {
+  success: Boolean!
+  message: String!
+
+  coupon: Coupon
+
+  originalAmount: Float!
+  discount: Float!
+  discountedPrice: Float!
+  gstAmount: Float!
+  cashback: Float!
+  payableAmount: Float!
+}
   #----------END KUNDALI REPORT----------------------
 
   type Query {
@@ -2533,5 +2552,9 @@ verifyKundaliPayment(
     createDownloadReportOrder(
   input: CreateDownloadReportOrderInput!
 ): CreateDownloadReportOrderResponse!
+
+verifyKundaliReportCoupon(
+  input: VerifyKundaliReportCouponInput!
+): VerifyKundaliReportCouponResponse!
   }
 `;
