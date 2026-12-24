@@ -12316,6 +12316,8 @@ module.exports = {
       process.env.ASTROLOGY_PDF_API_KEY || "",
     ).trim();
 
+    console.log("apiKey=====================:1",apiKey);
+
     if (!apiKey) {
       throw new Error(
         "Astrology PDF API key is not configured",
@@ -12324,11 +12326,14 @@ module.exports = {
 
     const baseUrl = (
       process.env.ASTROLOGY_PDF_BASE_URL ||
-      "https://pdf.astrologyapi.com/v1"
+      "https://pdf.astrologyapi.com/v1/varshphal_horoscope_pdf"
     ).replace(/\/+$/, "");
+
+    console.log("baseUrl=====================:2",baseUrl);
 
     const apiUrl = `${baseUrl}/${apiEndpoint}`;
 
+   console.log("apiUrl=====================:3",apiUrl);
     // =====================================================
     // 17. PREPARE ASTROLOGY API REQUEST PAYLOAD
     // =====================================================
@@ -12510,6 +12515,8 @@ module.exports = {
 
       redirect: "error",
     });
+
+    console.log("response-----------:",response);
 
     // =====================================================
     // 20. VALIDATE HTTP RESPONSE
