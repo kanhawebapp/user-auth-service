@@ -47,6 +47,176 @@ async function logEvent({ userId, action, details }) {
   }
 }
 
+// =====================================================
+// CONVERT KUNDALI DATE OF BIRTH
+// =====================================================
+
+const parseKundaliDOB = (dob) => {
+  if (!dob) {
+    throw new Error("Date of birth is required");
+  }
+
+  const value = String(dob).trim();
+
+  let day;
+  let month;
+  let year;
+
+  // YYYY-MM-DD
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    [year, month, day] = value.split("-").map(Number);
+
+  // DD-MM-YYYY
+
+  } else if (/^\d{2}-\d{2}-\d{4}$/.test(value)) {
+    [day, month, year] = value.split("-").map(Number);
+
+  } else {
+    throw new Error("Invalid date of birth format");
+  }
+
+  const date = new Date(
+    Date.UTC(year, month - 1, day),
+  );
+
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() + 1 !== month ||
+    date.getUTCDate() !== day
+  ) {
+    throw new Error("Invalid date of birth");
+  }
+
+  return {
+    day,
+    month,
+    year,
+  };
+};
+
+
+// =====================================================
+// CONVERT KUNDALI BIRTH TIME
+// =====================================================
+
+const parseKundaliBirthTime = (tob) => {
+  if (!tob) {
+    throw new Error("Birth time is required");
+  }
+
+  const value = String(tob).trim();
+
+  if (!/^\d{1,2}:\d{2}(:\d{2})?$/.test(value)) {
+    throw new Error("Invalid birth time format");
+  }
+
+  const [hour, min, seconds = 0] =
+    value.split(":").map(Number);
+
+  if (
+    !Number.isInteger(hour) ||
+    !Number.isInteger(min) ||
+    hour < 0 ||
+    hour > 23 ||
+    min < 0 ||
+    min > 59 ||
+    seconds < 0 ||
+    seconds > 59
+  ) {
+    throw new Error("Invalid birth time");
+  }
+
+  return {
+    hour,
+    min,
+  };
+};
+
+
+// =====================================================
+// CONVERT TIMEZONE
+// Example: +05:30 => 5.5
+// =====================================================
+
+const parseKundaliTimezone = (timezone) => {
+  if (
+    timezone == null ||
+    String(timezone).trim() === ""
+  ) {
+    throw new Error("Timezone is required");
+  }
+
+  const value = String(timezone).trim();
+
+  const match = value.match(
+    /^([+-])(\d{2}):(\d{2})$/,
+  );
+
+  if (match) {
+    const sign = match[1] === "-" ? -1 : 1;
+
+    const hours = Number(match[2]);
+
+    const minutes = Number(match[3]);
+
+    if (
+      hours > 14 ||
+      minutes > 59 ||
+      (hours === 14 && minutes !== 0)
+    ) {
+      throw new Error("Invalid timezone");
+    }
+
+    return sign * (hours + minutes / 60);
+  }
+
+  const numericTimezone = Number(value);
+
+  if (
+    !Number.isFinite(numericTimezone) ||
+    Math.abs(numericTimezone) > 14
+  ) {
+    throw new Error("Invalid timezone");
+  }
+
+  return numericTimezone;
+};
+
+
+
+const extractKundaliPdfUrl = (response) => {
+  if (response?.status !== true) {
+    return null;
+  }
+
+  const pdfUrl = response?.pdf_url;
+
+  if (
+    typeof pdfUrl !== "string" ||
+    !pdfUrl.trim()
+  ) {
+    return null;
+  }
+
+  try {
+    const url = new URL(pdfUrl.trim());
+
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password
+    ) {
+      return null;
+    }
+
+    return url.toString();
+
+  } catch {
+    return null;
+  }
+};
+
 const getAstrologerList = async (searchInput = {}, userId = null) => {
   const { query, sortField, sortOrder, category, type } = searchInput;
 
@@ -11790,5 +11960,780 @@ module.exports = {
         };
       }
     },
+
+ downloadKundaliReport: async (_, { bookingId }, context) => {
+  let claimedGeneration = false;
+  let currentBookingId = null;
+  let currentUserId = null;
+
+  try {
+    // =====================================================
+    // 1. AUTHENTICATE USER
+    // =====================================================
+
+    if (!context?.user?.id) {
+      throw new Error(
+        "Unauthorized: Please login to download report",
+      );
+    }
+
+    const userId = context.user.id;
+
+    currentUserId = userId;
+
+    const normalizedBookingId = String(
+      bookingId || "",
+    ).trim();
+
+    if (!normalizedBookingId) {
+      throw new Error("Booking ID is required");
+    }
+
+    // =====================================================
+    // 2. FETCH KUNDALI BOOKING
+    // =====================================================
+
+    const booking = await prisma.kundaliBooking.findFirst({
+      where: {
+        id: normalizedBookingId,
+        userId,
+      },
+    });
+
+    if (!booking) {
+      throw new Error("Kundali booking not found");
+    }
+
+    currentBookingId = booking.id;
+
+    // =====================================================
+    // 3. VERIFY BOOKING PAYMENT STATUS
+    // =====================================================
+
+    if (booking.paymentStatus !== "SUCCESS") {
+      throw new Error(
+        "Please complete payment before downloading the report",
+      );
+    }
+
+    // =====================================================
+    // 4. VERIFY PAYMENT ORDER
+    // =====================================================
+
+    const paymentOrder =
+      await prisma.kundaliPaymentOrder.findFirst({
+        where: {
+          bookingId: booking.id,
+
+          userId,
+
+          status: "PAID",
+
+          razorpayPaymentId: {
+            not: null,
+          },
+        },
+
+        orderBy: {
+          createdAt: "desc",
+        },
+      });
+
+    if (!paymentOrder) {
+      throw new Error(
+        "Payment confirmation not found",
+      );
+    }
+
+    // =====================================================
+    // 5. BUILD COMMON RESPONSE
+    // =====================================================
+
+    const buildReportResponse = (
+      reportBooking,
+      success,
+      message,
+      pdfUrl = null,
+    ) => {
+      return {
+        success,
+
+        message,
+
+        bookingId: reportBooking.id,
+
+        productName: reportBooking.productName,
+
+        productCode: reportBooking.productCode,
+
+        reportYear:
+          reportBooking.reportYear ?? null,
+
+        paymentStatus:
+          reportBooking.paymentStatus,
+
+        reportStatus:
+          reportBooking.reportStatus,
+
+        pdfUrl,
+
+        downloadCount:
+          reportBooking.downloadCount ?? 0,
+
+        generatedAt:
+          reportBooking.generatedAt?.toISOString() ||
+          null,
+      };
+    };
+
+    // =====================================================
+    // 6. CHECK EXISTING GENERATED PDF
+    // =====================================================
+    //
+    // If PDF is already generated, return the saved URL.
+    // Do not call the third-party API again.
+    //
+
+    if (booking.reportStatus === "READY") {
+      const existingPdfUrl = extractKundaliPdfUrl({
+        status: true,
+        pdf_url: booking.pdfPath,
+      });
+
+      if (!existingPdfUrl) {
+        throw new Error(
+          "Saved Kundali PDF URL is invalid. Please contact support.",
+        );
+      }
+
+      console.log("Returning existing Kundali PDF:", {
+        bookingId: booking.id,
+        productCode: booking.productCode,
+        reportYear: booking.reportYear,
+      });
+
+      return buildReportResponse(
+        booking,
+        true,
+        "Kundali report is ready to download",
+        existingPdfUrl,
+      );
+    }
+
+    // =====================================================
+    // 7. CHECK REPORT GENERATION STATUS
+    // =====================================================
+
+    if (booking.reportStatus === "GENERATING") {
+      return buildReportResponse(
+        booking,
+        false,
+        "Your report is currently being generated. Please try again shortly.",
+      );
+    }
+
+    // =====================================================
+    // 8. DETERMINE REPORT API ENDPOINT
+    // =====================================================
+
+    const productCode = String(
+      booking.productCode || "",
+    )
+      .trim()
+      .toUpperCase();
+
+    const reportEndpoints = {
+      VR: "varshphal_horoscope_pdf",
+
+      VARSHAPHAL: "varshphal_horoscope_pdf",
+
+      VARSHAPHAL_REPORT: "varshphal_horoscope_pdf",
+    };
+
+    const apiEndpoint = reportEndpoints[productCode];
+
+    if (!apiEndpoint) {
+      throw new Error(
+        `Unsupported Kundali report type: ${productCode}`,
+      );
+    }
+
+    // =====================================================
+    // 9. PARSE BIRTH DETAILS
+    // =====================================================
+
+    const {
+      day,
+      month,
+      year,
+    } = parseKundaliDOB(booking.dob);
+
+    const {
+      hour,
+      min,
+    } = parseKundaliBirthTime(booking.tob);
+
+    const tzone = parseKundaliTimezone(
+      booking.timezone,
+    );
+
+    // =====================================================
+    // 10. VALIDATE LATITUDE AND LONGITUDE
+    // =====================================================
+
+    if (
+      booking.latitude == null ||
+      booking.longitude == null
+    ) {
+      throw new Error(
+        "Birth location coordinates are missing",
+      );
+    }
+
+    const latitude = Number(booking.latitude);
+
+    const longitude = Number(booking.longitude);
+
+    if (
+      !Number.isFinite(latitude) ||
+      latitude < -90 ||
+      latitude > 90
+    ) {
+      throw new Error("Invalid birth latitude");
+    }
+
+    if (
+      !Number.isFinite(longitude) ||
+      longitude < -180 ||
+      longitude > 180
+    ) {
+      throw new Error("Invalid birth longitude");
+    }
+
+    // =====================================================
+    // 11. VALIDATE NAME AND BIRTH PLACE
+    // =====================================================
+
+    const name = String(
+      booking.name || "",
+    ).trim();
+
+    const place = String(
+      booking.pob || "",
+    ).trim();
+
+    if (!name) {
+      throw new Error("Birth name is required");
+    }
+
+    if (!place) {
+      throw new Error("Birth place is required");
+    }
+
+    // =====================================================
+    // 12. VALIDATE VARSHAPHAL REPORT YEAR
+    // =====================================================
+
+    const reportYear = Number(
+      booking.reportYear,
+    );
+
+    if (
+      booking.reportYear == null ||
+      !Number.isInteger(reportYear) ||
+      reportYear < year ||
+      reportYear > 2100
+    ) {
+      throw new Error(
+        "Invalid Varshaphal report year",
+      );
+    }
+
+    // =====================================================
+    // 13. PREPARE REPORT LANGUAGE
+    // =====================================================
+
+    const language = String(
+      booking.language || "en",
+    )
+      .trim()
+      .toLowerCase();
+
+    const languageMap = {
+      en: "en",
+      english: "en",
+      hi: "hi",
+      hindi: "hi",
+      "hi-in": "hi",
+      "en-in": "en",
+    };
+
+    const reportLanguage =
+      languageMap[language] || "en";
+
+    // =====================================================
+    // 14. VALIDATE GENDER
+    // =====================================================
+
+    const gender = String(
+      booking.gender || "",
+    )
+      .trim()
+      .toLowerCase();
+
+    if (!["male", "female"].includes(gender)) {
+      throw new Error(
+        "Valid gender is required to generate this report",
+      );
+    }
+
+    // =====================================================
+    // 15. PREPARE CHART STYLE
+    // =====================================================
+
+    const allowedChartStyles = [
+      "north_indian",
+      "south_indian",
+      "east_indian",
+    ];
+
+    const savedChartStyle = String(
+      booking.chartStyle || "north_indian",
+    )
+      .trim()
+      .toLowerCase();
+
+    const chartStyle =
+      allowedChartStyles.includes(savedChartStyle)
+        ? savedChartStyle
+        : "north_indian";
+
+    // =====================================================
+    // 16. VALIDATE API CONFIGURATION
+    // =====================================================
+
+    const apiKey = String(
+      process.env.ASTROLOGY_PDF_API_KEY || "",
+    ).trim();
+
+    if (!apiKey) {
+      throw new Error(
+        "Astrology PDF API key is not configured",
+      );
+    }
+
+    const baseUrl = (
+      process.env.ASTROLOGY_PDF_BASE_URL ||
+      "https://pdf.astrologyapi.com/v1"
+    ).replace(/\/+$/, "");
+
+    const apiUrl = `${baseUrl}/${apiEndpoint}`;
+
+    // =====================================================
+    // 17. PREPARE ASTROLOGY API REQUEST PAYLOAD
+    // =====================================================
+
+    const payload = {
+      name,
+
+      day,
+
+      month,
+
+      year,
+
+      hour,
+
+      min,
+
+      latitude,
+
+      longitude,
+
+      tzone,
+
+      gender,
+
+      place,
+
+      logo_url:
+        process.env.ASTROLOGY_LOGO_URL || "",
+
+      chart_style: chartStyle,
+
+      footer_link:
+        process.env.ASTROLOGY_FOOTER_LINK ||
+        "https://dhwaniastro.com",
+
+      company_name:
+        process.env.ASTROLOGY_COMPANY_NAME ||
+        "Dhwani Astro LLP",
+
+      company_info:
+        process.env.ASTROLOGY_COMPANY_INFO ||
+        "Astrology consultation and horoscope services",
+
+      domain_url:
+        process.env.ASTROLOGY_DOMAIN_URL ||
+        "https://dhwaniastro.com",
+
+      company_email:
+        process.env.ASTROLOGY_COMPANY_EMAIL || "",
+
+      company_landline:
+        process.env.ASTROLOGY_COMPANY_LANDLINE || "",
+
+      company_mobile:
+        process.env.ASTROLOGY_COMPANY_MOBILE || "",
+
+      varshaphal_year: reportYear,
+    };
+
+    // =====================================================
+    // 18. CLAIM REPORT GENERATION
+    // =====================================================
+    //
+    // Prevent multiple requests from generating the
+    // same PDF simultaneously.
+    //
+
+    const claimedBooking =
+      await prisma.kundaliBooking.updateMany({
+        where: {
+          id: booking.id,
+
+          userId,
+
+          paymentStatus: "SUCCESS",
+
+          reportStatus: {
+            in: ["PENDING", "FAILED"],
+          },
+        },
+
+        data: {
+          reportStatus: "GENERATING",
+
+          generationError: null,
+        },
+      });
+
+    // =====================================================
+    // HANDLE CONCURRENT GENERATION REQUEST
+    // =====================================================
+
+    if (claimedBooking.count === 0) {
+      const latestBooking =
+        await prisma.kundaliBooking.findFirst({
+          where: {
+            id: booking.id,
+            userId,
+          },
+        });
+
+      if (
+        !latestBooking ||
+        latestBooking.paymentStatus !== "SUCCESS"
+      ) {
+        throw new Error(
+          "Kundali booking is not available for download",
+        );
+      }
+
+      if (latestBooking.reportStatus === "READY") {
+        const existingPdfUrl = extractKundaliPdfUrl({
+          status: true,
+          pdf_url: latestBooking.pdfPath,
+        });
+
+        if (!existingPdfUrl) {
+          throw new Error(
+            "Saved Kundali PDF URL is invalid",
+          );
+        }
+
+        return buildReportResponse(
+          latestBooking,
+          true,
+          "Kundali report is ready to download",
+          existingPdfUrl,
+        );
+      }
+
+      if (
+        latestBooking.reportStatus === "GENERATING"
+      ) {
+        return buildReportResponse(
+          latestBooking,
+          false,
+          "Your report is currently being generated. Please try again shortly.",
+        );
+      }
+
+      throw new Error(
+        "Unable to start report generation. Please try again.",
+      );
+    }
+
+    claimedGeneration = true;
+
+    console.log("Generating Kundali PDF:", {
+      bookingId: booking.id,
+
+      productCode,
+
+      reportYear,
+
+      reportLanguage,
+
+      chartStyle,
+    });
+
+    // =====================================================
+    // 19. CALL ASTROLOGY PDF API
+    // =====================================================
+
+    const response = await fetch(apiUrl, {
+      method: "POST",
+
+      headers: {
+        "x-astrologyapi-key": apiKey,
+
+        "Accept-Language": reportLanguage,
+
+        "Content-Type": "application/json",
+      },
+
+      body: JSON.stringify(payload),
+
+      signal: AbortSignal.timeout(120000),
+
+      redirect: "error",
+    });
+
+    // =====================================================
+    // 20. VALIDATE HTTP RESPONSE
+    // =====================================================
+
+    if (!response.ok) {
+      console.error(
+        "Astrology PDF API HTTP error:",
+        response.status,
+      );
+
+      throw new Error(
+        `Astrology PDF API failed with status ${response.status}`,
+      );
+    }
+
+    // =====================================================
+    // 21. PARSE THIRD-PARTY JSON RESPONSE
+    // =====================================================
+    //
+    // Expected response:
+    //
+    // {
+    //   "status": true,
+    //   "pdf_url": "https://.../report.pdf"
+    // }
+    //
+
+    let pdfResponse;
+
+    try {
+      pdfResponse = await response.json();
+
+    } catch {
+      throw new Error(
+        "Invalid JSON response received from Astrology API",
+      );
+    }
+
+    console.log("Astrology PDF API Response:", {
+      bookingId: booking.id,
+
+      status: pdfResponse?.status,
+
+      hasPdfUrl: Boolean(pdfResponse?.pdf_url),
+    });
+
+    // =====================================================
+    // 22. VALIDATE ASTROLOGY API STATUS
+    // =====================================================
+
+    if (pdfResponse?.status !== true) {
+      throw new Error(
+        "Astrology API could not generate the Kundali report",
+      );
+    }
+
+    // =====================================================
+    // 23. EXTRACT AND VALIDATE PDF URL
+    // =====================================================
+
+    const pdfUrl = extractKundaliPdfUrl(
+      pdfResponse,
+    );
+
+    if (!pdfUrl) {
+      throw new Error(
+        "Valid PDF download URL not received from Astrology API",
+      );
+    }
+
+    // =====================================================
+    // 24. SAVE GENERATED PDF DETAILS
+    // =====================================================
+
+    const savedReport =
+      await prisma.kundaliBooking.updateMany({
+        where: {
+          id: booking.id,
+
+          userId,
+
+          paymentStatus: "SUCCESS",
+
+          reportStatus: "GENERATING",
+        },
+
+        data: {
+          pdfPath: pdfUrl,
+
+          reportStatus: "READY",
+
+          generatedAt: new Date(),
+
+          generationError: null,
+        },
+      });
+
+    if (savedReport.count === 0) {
+      throw new Error(
+        "Unable to save generated Kundali report",
+      );
+    }
+
+    claimedGeneration = false;
+
+    // =====================================================
+    // 25. FETCH UPDATED BOOKING
+    // =====================================================
+
+    const updatedBooking =
+      await prisma.kundaliBooking.findFirst({
+        where: {
+          id: booking.id,
+
+          userId,
+
+          paymentStatus: "SUCCESS",
+
+          reportStatus: "READY",
+        },
+      });
+
+    if (!updatedBooking) {
+      throw new Error(
+        "Generated Kundali report is not available",
+      );
+    }
+
+    // =====================================================
+    // 26. SUCCESS LOG
+    // =====================================================
+
+    console.log(
+      "KUNDALI PDF GENERATED SUCCESSFULLY:",
+      {
+        bookingId: updatedBooking.id,
+
+        productName: updatedBooking.productName,
+
+        productCode: updatedBooking.productCode,
+
+        reportYear: updatedBooking.reportYear,
+
+        paymentStatus: updatedBooking.paymentStatus,
+
+        reportStatus: updatedBooking.reportStatus,
+
+        generatedAt: updatedBooking.generatedAt,
+      },
+    );
+
+    // =====================================================
+    // 27. RETURN PDF DOWNLOAD RESPONSE
+    // =====================================================
+
+    return buildReportResponse(
+      updatedBooking,
+      true,
+      "Kundali report generated successfully",
+      updatedBooking.pdfPath,
+    );
+
+  } catch (error) {
+    console.error(
+      "downloadKundaliReport error:",
+      error.message,
+    );
+
+    // =====================================================
+    // 28. UPDATE FAILED GENERATION STATUS
+    // =====================================================
+
+    if (
+      claimedGeneration &&
+      currentBookingId &&
+      currentUserId
+    ) {
+      try {
+        await prisma.kundaliBooking.updateMany({
+          where: {
+            id: currentBookingId,
+
+            userId: currentUserId,
+
+            reportStatus: "GENERATING",
+          },
+
+          data: {
+            reportStatus: "FAILED",
+
+            generationError: String(
+              error.message ||
+                "PDF generation failed",
+            ).slice(0, 500),
+          },
+        });
+
+      } catch (updateError) {
+        console.error(
+          "Failed to update Kundali report status:",
+          updateError.message,
+        );
+      }
+    }
+
+    // =====================================================
+    // 29. HANDLE API TIMEOUT
+    // =====================================================
+
+    if (
+      error.name === "TimeoutError" ||
+      error.name === "AbortError"
+    ) {
+      throw new Error(
+        "Kundali report generation timed out. Please contact support before retrying.",
+      );
+    }
+
+    throw new Error(
+      error.message ||
+        "Failed to download Kundali report",
+    );
+  }
+},
   },
 };

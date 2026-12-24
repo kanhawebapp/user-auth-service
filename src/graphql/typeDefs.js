@@ -2047,22 +2047,22 @@ module.exports = gql`
     FAILED
   }
 
-type KundaliProductResponse {
-  data: [KundaliProduct!]!
-  totalCount: Int!
-}
+  type KundaliProductResponse {
+    data: [KundaliProduct!]!
+    totalCount: Int!
+  }
 
-type KundaliProduct {
-  id: ID!
-  name: String!
-  code: String!
-  description: String
-  image: String
-  price: Float!
-  isActive: Boolean!
-  createdAt: String
-  updatedAt: String
-}
+  type KundaliProduct {
+    id: ID!
+    name: String!
+    code: String!
+    description: String
+    image: String
+    price: Float!
+    isActive: Boolean!
+    createdAt: String
+    updatedAt: String
+  }
 
   type KundaliBooking {
     id: ID!
@@ -2201,77 +2201,91 @@ type KundaliProduct {
     totalPages: Int!
     currentPage: Int!
   }
-  
- input CreateDownloadReportOrderInput {
-  bookingId: ID!
-  couponCode: String
-}
 
-input VerifyKundaliPaymentInput {
-  razorpayOrderId: String!
-  razorpayPaymentId: String!
-  razorpaySignature: String!
-}
+  input CreateDownloadReportOrderInput {
+    bookingId: ID!
+    couponCode: String
+  }
 
- type CreateDownloadReportOrderResponse {
+  input VerifyKundaliPaymentInput {
+    razorpayOrderId: String!
+    razorpayPaymentId: String!
+    razorpaySignature: String!
+  }
+
+  type CreateDownloadReportOrderResponse {
+    success: Boolean!
+    message: String!
+
+    orderId: String!
+    paymentOrderId: ID!
+
+    currency: String!
+
+    bookingId: ID!
+    kundaliProductId: ID!
+
+    productName: String!
+    productCode: String!
+
+    reportYear: Int
+
+    couponId: ID
+    couponCode: String
+
+    totalAmount: Float!
+
+    discount: Float!
+    cashback: Float!
+    discountedPrice: Float!
+
+    gstRate: Float!
+    gstAmount: Float!
+
+    payableAmount: Float!
+
+    amount: Int!
+
+    razorpayKeyId: String!
+  }
+
+  type VerifyKundaliPaymentResponse {
+    success: Boolean!
+    message: String!
+    booking: KundaliBooking!
+  }
+
+  input VerifyKundaliReportCouponInput {
+    bookingId: ID!
+    couponCode: String!
+  }
+
+  type VerifyKundaliReportCouponResponse {
+    success: Boolean!
+    message: String!
+
+    coupon: Coupon
+
+    originalAmount: Float!
+    discount: Float!
+    discountedPrice: Float!
+    gstAmount: Float!
+    cashback: Float!
+    payableAmount: Float!
+  }
+
+  type DownloadKundaliReportResponse {
   success: Boolean!
   message: String!
-
-  orderId: String!
-  paymentOrderId: ID!
-
-  currency: String!
-
   bookingId: ID!
-  kundaliProductId: ID!
-
   productName: String!
   productCode: String!
-
   reportYear: Int
-
-  couponId: ID
-  couponCode: String
-
-  totalAmount: Float!
-
-  discount: Float!
-  cashback: Float!
-  discountedPrice: Float!
-
-  gstRate: Float!
-  gstAmount: Float!
-
-  payableAmount: Float!
-
-  amount: Int!
-
-  razorpayKeyId: String!
-}
-
-type VerifyKundaliPaymentResponse {
-  success: Boolean!
-  message: String!
-  booking: KundaliBooking!
-}
-
-input VerifyKundaliReportCouponInput {
-  bookingId: ID!
-  couponCode: String!
-}
-
-type VerifyKundaliReportCouponResponse {
-  success: Boolean!
-  message: String!
-
-  coupon: Coupon
-
-  originalAmount: Float!
-  discount: Float!
-  discountedPrice: Float!
-  gstAmount: Float!
-  cashback: Float!
-  payableAmount: Float!
+  paymentStatus: PaymentStatus!
+  reportStatus: KundaliReportStatus!
+  pdfUrl: String
+  downloadCount: Int!
+  generatedAt: String
 }
   #----------END KUNDALI REPORT----------------------
 
@@ -2429,7 +2443,7 @@ type VerifyKundaliReportCouponResponse {
 
     #-------START KUNDALI REPORT------
 
-     getKundaliProducts: KundaliProductResponse!
+    getKundaliProducts: KundaliProductResponse!
 
     getKundaliProduct(id: ID!): KundaliProduct!
 
@@ -2552,18 +2566,19 @@ type VerifyKundaliReportCouponResponse {
     ): CreateKundaliOrderResponse!
 
     retryKundaliPayment(bookingId: ID!): CreateKundaliOrderResponse!
-verifyKundaliPayment(
-  input: VerifyKundaliPaymentInput!
-): VerifyKundaliPaymentResponse!
+    verifyKundaliPayment(
+      input: VerifyKundaliPaymentInput!
+    ): VerifyKundaliPaymentResponse!
 
     downloadKundali(bookingId: ID!): KundaliDownloadResponse!
 
     createDownloadReportOrder(
-  input: CreateDownloadReportOrderInput!
-): CreateDownloadReportOrderResponse!
+      input: CreateDownloadReportOrderInput!
+    ): CreateDownloadReportOrderResponse!
 
-verifyKundaliReportCoupon(
-  input: VerifyKundaliReportCouponInput!
-): VerifyKundaliReportCouponResponse!
+    verifyKundaliReportCoupon(
+      input: VerifyKundaliReportCouponInput!
+    ): VerifyKundaliReportCouponResponse!
+    downloadKundaliReport(bookingId: ID!): DownloadKundaliReportResponse!
   }
 `;
