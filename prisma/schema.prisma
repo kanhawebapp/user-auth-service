@@ -2262,11 +2262,10 @@ model KundaliBooking {
   id String @id @default(cuid())
 
   userId String
-  
-user   User @relation(fields: [userId], references: [id])
+  user   User @relation(fields: [userId], references: [id])
 
   kundaliProductId String
-  kundaliProduct   KundaliProduct @relation(fields: [kundaliProductId],references: [id])
+  kundaliProduct   KundaliProduct @relation(fields: [kundaliProductId], references: [id])
 
   // Birth details
   name   String
@@ -2286,6 +2285,9 @@ user   User @relation(fields: [userId], references: [id])
   productName String
   productCode String
 
+  // Report year (optional, for Varshaphal reports)
+  reportYear Int?
+
   amount Decimal @db.Decimal(12, 2)
 
   // Payment information
@@ -2294,9 +2296,9 @@ user   User @relation(fields: [userId], references: [id])
   // PDF generation information
   reportStatus KundaliReportStatus @default(PENDING)
 
-  pdfPath          String?
-  generationError  String?
-  generatedAt      DateTime?
+  pdfPath         String?
+  generationError String?
+  generatedAt     DateTime?
 
   // Download information
   downloadCount    Int       @default(0)

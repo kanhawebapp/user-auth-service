@@ -10437,7 +10437,7 @@ createKundaliBooking: async (_, { input }, context) => {
     // 2. VALIDATE INPUT
     // =====================================================
 
-    if (!input.kundaliProductId) {
+    if (!input?.kundaliProductId) {
       throw new Error("Kundali product ID is required");
     }
 
@@ -10480,7 +10480,45 @@ createKundaliBooking: async (_, { input }, context) => {
     }
 
     // =====================================================
-    // 5. VALIDATE PRODUCT PRICE
+    // 5. VALIDATE REPORT YEAR
+    // =====================================================
+
+    const productCode = String(product.code || "")
+      .trim()
+      .toUpperCase();
+
+    const isVarshaphal = productCode === "VARSHAPHAL";
+
+    let reportYear = null;
+
+    if (isVarshaphal) {
+      // Report year is mandatory for Varshaphal
+
+      if (input.reportYear == null) {
+        throw new Error(
+          "Report year is required for Varshaphal report",
+        );
+      }
+
+      // Validate selected year
+
+      if (
+        !Number.isInteger(input.reportYear) ||
+        input.reportYear < 1900 ||
+        input.reportYear > 2100
+      ) {
+        throw new Error("Invalid report year");
+      }
+
+      reportYear = input.reportYear;
+    }
+
+    console.log("Kundali Product Code:", productCode);
+    console.log("Is Varshaphal Report:", isVarshaphal);
+    console.log("Selected Report Year:", reportYear);
+
+    // =====================================================
+    // 6. VALIDATE PRODUCT PRICE
     // =====================================================
 
     const amount = new Prisma.Decimal(product.price);
@@ -10488,7 +10526,7 @@ createKundaliBooking: async (_, { input }, context) => {
     kundaliAmountToPaise(amount);
 
     // =====================================================
-    // 6. CREATE KUNDALI BOOKING
+    // 7. CREATE KUNDALI BOOKING
     // =====================================================
 
     const booking = await prisma.kundaliBooking.create({
@@ -10497,7 +10535,9 @@ createKundaliBooking: async (_, { input }, context) => {
 
         kundaliProductId: product.id,
 
-        // Birth details
+        // -------------------------------------------------
+        // BIRTH DETAILS
+        // -------------------------------------------------
 
         name: input.name.trim(),
 
@@ -10517,15 +10557,29 @@ createKundaliBooking: async (_, { input }, context) => {
 
         language: input.language || "en",
 
-        // Product snapshot
+        // -------------------------------------------------
+        // PRODUCT SNAPSHOT
+        // -------------------------------------------------
 
         productName: product.name,
 
         productCode: product.code,
 
+        // -------------------------------------------------
+        // REPORT YEAR (OPTIONAL)
+        // -------------------------------------------------
+
+        reportYear,
+
+        // -------------------------------------------------
+        // BOOKING AMOUNT
+        // -------------------------------------------------
+
         amount,
 
-        // Default statuses
+        // -------------------------------------------------
+        // DEFAULT STATUSES
+        // -------------------------------------------------
 
         paymentStatus: "PENDING",
 
@@ -10534,7 +10588,7 @@ createKundaliBooking: async (_, { input }, context) => {
     });
 
     // =====================================================
-    // 7. RETURN RESPONSE
+    // 8. RETURN RESPONSE
     // =====================================================
 
     return formatKundaliBooking(booking);

@@ -2141,6 +2141,7 @@ type KundaliProduct {
     timezone: String!
 
     language: String
+    reportYear: Int
   }
 
   input KundaliBookingFilterInput {
