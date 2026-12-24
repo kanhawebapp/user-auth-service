@@ -11196,6 +11196,9 @@ module.exports = {
       payableAmount: payableAmount.toString(),
     };
 
+    console.log("Razorpay Notes:", notes);
+    console.log("Razorpay Notes Count:", Object.keys(notes).length);
+
     // =====================================================
     // 16. CREATE RAZORPAY ORDER
     // =====================================================
