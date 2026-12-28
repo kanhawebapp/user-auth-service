@@ -10664,7 +10664,7 @@ module.exports = {
           .trim()
           .toUpperCase();
 
-        const isVarshaphal = ["VR", "VARSHAPHAL", "VARSHAPHAL_REPORT"].includes(
+        const isVarshaphal = [ "VARSHAPHAL"].includes(
           productCode,
         );
 
@@ -12021,16 +12021,16 @@ module.exports = {
           .trim()
           .toUpperCase();
 
-        const reportEndpoints = {
+        // const reportEndpoints = {
 
-          VARSHAPHAL: "varshphal_horoscope_pdf",
-        };
+        //   VARSHAPHAL: "varshphal_horoscope_pdf",
+        // };
 
-        const apiEndpoint = reportEndpoints[productCode];
+        // const apiEndpoint = reportEndpoints[productCode];
 
-        if (!apiEndpoint) {
-          throw new Error(`Unsupported Kundali report type: ${productCode}`);
-        }
+        // if (!apiEndpoint) {
+        //   throw new Error(`Unsupported Kundali report type: ${productCode}`);
+        // }
 
         // =====================================================
         // 9. PARSE BIRTH DETAILS
