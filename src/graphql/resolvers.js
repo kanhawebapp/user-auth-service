@@ -12163,10 +12163,10 @@ module.exports = {
           process.env.ASTROLOGY_PDF_BASE_URL).replace(/\/+$/, "");
 
         }
-        
+
         if(productCode =="BASICHORO"){
        baseUrl = (
-          process.env.BASICHORO).replace(/\/+$/, "");
+          process.env.BASICHORO_URL).replace(/\/+$/, "");
         }
         
 
