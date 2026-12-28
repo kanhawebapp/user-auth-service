@@ -12022,11 +12022,8 @@ module.exports = {
           .toUpperCase();
 
         const reportEndpoints = {
-          VR: "varshphal_horoscope_pdf",
 
           VARSHAPHAL: "varshphal_horoscope_pdf",
-
-          VARSHAPHAL_REPORT: "varshphal_horoscope_pdf",
         };
 
         const apiEndpoint = reportEndpoints[productCode];
@@ -12160,11 +12157,18 @@ module.exports = {
         if (!apiKey) {
           throw new Error("Astrology PDF API key is not configured");
         }
+        const baseUrl="";
+        if(productCode =="VARSHAPHAL"){
+            baseUrl = (
+          process.env.ASTROLOGY_PDF_BASE_URL).replace(/\/+$/, "");
 
-        const baseUrl = (
-          process.env.ASTROLOGY_PDF_BASE_URL ||
-          "https://pdf.astrologyapi.com/v1/varshphal_horoscope_pdf"
-        ).replace(/\/+$/, "");
+        }
+        
+        if(productCode =="BASICHORO"){
+       baseUrl = (
+          process.env.BASICHORO).replace(/\/+$/, "");
+        }
+        
 
         console.log("baseUrl=====================:2", baseUrl);
 
