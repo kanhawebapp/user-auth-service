@@ -12085,8 +12085,10 @@ module.exports = {
         // =====================================================
         // 12. VALIDATE VARSHAPHAL REPORT YEAR
         // =====================================================
+        const reportYear="";
+        if(productCode =="VARSHAPHAL"){
 
-        const reportYear = Number(booking.reportYear);
+         reportYear = Number(booking.reportYear);
 
         if (
           booking.reportYear == null ||
@@ -12096,6 +12098,7 @@ module.exports = {
         ) {
           throw new Error("Invalid Varshaphal report year");
         }
+      }
 
         // =====================================================
         // 13. PREPARE REPORT LANGUAGE
