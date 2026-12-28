@@ -10664,9 +10664,7 @@ module.exports = {
           .trim()
           .toUpperCase();
 
-        const isVarshaphal = [ "VARSHAPHAL"].includes(
-          productCode,
-        );
+        const isVarshaphal = ["VARSHAPHAL"].includes(productCode);
 
         let reportYear = null;
 
@@ -12085,20 +12083,19 @@ module.exports = {
         // =====================================================
         // 12. VALIDATE VARSHAPHAL REPORT YEAR
         // =====================================================
-        let reportYear="";
-        if(productCode =="VARSHAPHAL"){
+        let reportYear = "";
+        if (productCode == "VARSHAPHAL") {
+          reportYear = Number(booking.reportYear);
 
-         reportYear = Number(booking.reportYear);
-
-        if (
-          booking.reportYear == null ||
-          !Number.isInteger(reportYear) ||
-          reportYear < year ||
-          reportYear > 2100
-        ) {
-          throw new Error("Invalid Varshaphal report year");
+          if (
+            booking.reportYear == null ||
+            !Number.isInteger(reportYear) ||
+            reportYear < year ||
+            reportYear > 2100
+          ) {
+            throw new Error("Invalid Varshaphal report year");
+          }
         }
-      }
 
         // =====================================================
         // 13. PREPARE REPORT LANGUAGE
@@ -12160,22 +12157,23 @@ module.exports = {
         if (!apiKey) {
           throw new Error("Astrology PDF API key is not configured");
         }
-        const baseUrl="";
-        if(productCode =="VARSHAPHAL"){
-            baseUrl = (
-          process.env.ASTROLOGY_PDF_BASE_URL).replace(/\/+$/, "");
-
+        let baseUrl = "";
+        if (productCode == "VARSHAPHAL") {
+          baseUrl = process.env.ASTROLOGY_PDF_BASE_URL.replace(/\/+$/, "");
         }
 
-        if(productCode =="BASICHORO"){
-       baseUrl = (
-          process.env.BASICHORO_URL).replace(/\/+$/, "");
+        if (productCode == "BASICHORO") {
+          baseUrl = process.env.BASICHORO_URL.replace(/\/+$/, "");
         }
-        
 
         console.log("baseUrl=====================:2", baseUrl);
 
         const apiUrl = `${baseUrl}`;
+        if (!baseUrl) {
+          throw new Error(
+            `Astrology PDF API URL is not configured for ${productCode}`,
+          );
+        }
 
         console.log("apiUrl=====================:3", apiUrl);
         // =====================================================
