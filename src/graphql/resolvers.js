@@ -12085,7 +12085,7 @@ module.exports = {
         // =====================================================
         // 12. VALIDATE VARSHAPHAL REPORT YEAR
         // =====================================================
-        const reportYear="";
+        let reportYear="";
         if(productCode =="VARSHAPHAL"){
 
          reportYear = Number(booking.reportYear);
