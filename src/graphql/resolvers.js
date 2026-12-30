@@ -12354,7 +12354,7 @@ module.exports = {
         // =====================================================
         // 19. CALL ASTROLOGY PDF API
         // =====================================================
-
+         console.log("request payload : ",JSON.stringify(payload));
         const response = await fetch(apiUrl, {
           method: "POST",
 
