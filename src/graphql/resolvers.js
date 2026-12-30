@@ -12160,10 +12160,43 @@ module.exports = {
         let baseUrl = "";
         if (productCode == "VARSHAPHAL") {
           baseUrl = process.env.ASTROLOGY_PDF_BASE_URL.replace(/\/+$/, "");
-        }
-
-        if (productCode == "BASICHORO") {
+        } else if (productCode == "BASICHORO") {
           baseUrl = process.env.BASICHORO_URL.replace(/\/+$/, "");
+        } else if (productCode == "PROHORO") {
+          baseUrl = "https://pdf.astrologyapi.com/v1/pro_horoscope_pdf".replace(
+            /\/+$/,
+            "",
+          );
+        } else if (productCode == "MATCHMAKING") {
+          baseUrl = "https://pdf.astrologyapi.com/v1/match_making_pdf".replace(
+            /\/+$/,
+            "",
+          );
+        } else if (productCode == "GEMREPORT") {
+          baseUrl =
+            "https://pdf.astrologyapi.com/v1/basic_gemstone_report_pdf".replace(
+              /\/+$/,
+              "",
+            );
+        } else if (productCode == "PRONUMEROREPORT") {
+          baseUrl =
+            "https://pdf.astrologyapi.com/v1/pro_numerology_report".replace(
+              /\/+$/,
+              "",
+            );
+        } else if (productCode == "PREKUNDALIREPORT") {
+          baseUrl =
+            "https://pdf.astrologyapi.com/v1/premium_kundli_report".replace(
+              /\/+$/,
+              "",
+            );
+        }
+        else if (productCode == "MINIHORO") {
+          baseUrl =
+            "https://pdf.astrologyapi.com/v1/mini_horoscope_pdf".replace(
+              /\/+$/,
+              "",
+            );
         }
 
         console.log("baseUrl=====================:2", baseUrl);
