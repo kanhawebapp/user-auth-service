@@ -12190,8 +12190,7 @@ module.exports = {
               /\/+$/,
               "",
             );
-        }
-        else if (productCode == "MINIHORO") {
+        } else if (productCode == "MINIHORO") {
           baseUrl =
             "https://pdf.astrologyapi.com/v1/mini_horoscope_pdf".replace(
               /\/+$/,
@@ -12354,7 +12353,7 @@ module.exports = {
         // =====================================================
         // 19. CALL ASTROLOGY PDF API
         // =====================================================
-         console.log("request payload : ",JSON.stringify(payload));
+        console.log("request payload : ", JSON.stringify(payload));
         const response = await fetch(apiUrl, {
           method: "POST",
 
@@ -12564,6 +12563,781 @@ module.exports = {
         }
 
         throw new Error(error.message || "Failed to download Kundali report");
+      }
+    },
+    downloadMatchmakingReport: async (_, { bookingId, payload }, context) => {
+      let claimedGeneration = false;
+      let currentBookingId = null;
+      let currentUserId = null;
+
+      try {
+        // =====================================================
+        // 1. AUTHENTICATE USER
+        // =====================================================
+
+        if (!context?.user?.id) {
+          throw new Error("Unauthorized: Please login to download report");
+        }
+
+        const userId = context.user.id;
+
+        currentUserId = userId;
+
+        const normalizedBookingId = String(bookingId || "").trim();
+
+        if (!normalizedBookingId) {
+          throw new Error("Booking ID is required");
+        }
+
+        // =====================================================
+        // 2. FETCH BOOKING
+        // =====================================================
+        // Only fetch booking and payment-related details.
+        // Birth details will come directly from the payload.
+
+        const booking = await prisma.kundaliBooking.findFirst({
+          where: {
+            id: normalizedBookingId,
+            userId,
+          },
+          select: {
+            id: true,
+            userId: true,
+            productName: true,
+            productCode: true,
+            reportYear: true,
+            paymentStatus: true,
+            reportStatus: true,
+            pdfPath: true,
+            generatedAt: true,
+            downloadCount: true,
+          },
+        });
+
+        if (!booking) {
+          throw new Error("Matchmaking booking not found");
+        }
+
+        currentBookingId = booking.id;
+
+        // =====================================================
+        // 3. VERIFY PRODUCT CODE
+        // =====================================================
+
+        const productCode = String(booking.productCode || "")
+          .trim()
+          .toUpperCase();
+
+        if (productCode !== "MATCHMAKING") {
+          throw new Error("This booking is not valid for a matchmaking report");
+        }
+
+        // =====================================================
+        // 4. VERIFY BOOKING PAYMENT STATUS
+        // =====================================================
+
+        if (booking.paymentStatus !== "SUCCESS") {
+          throw new Error(
+            "Please complete payment before downloading the report",
+          );
+        }
+
+        // =====================================================
+        // 5. VERIFY PAYMENT ORDER
+        // =====================================================
+
+        const paymentOrder = await prisma.kundaliPaymentOrder.findFirst({
+          where: {
+            bookingId: booking.id,
+            userId,
+            status: "PAID",
+            razorpayPaymentId: {
+              not: null,
+            },
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        if (!paymentOrder) {
+          throw new Error("Payment confirmation not found");
+        }
+
+        // =====================================================
+        // 6. BUILD COMMON RESPONSE
+        // =====================================================
+
+        const buildReportResponse = (
+          reportBooking,
+          success,
+          message,
+          pdfUrl = null,
+        ) => {
+          return {
+            success,
+            message,
+            bookingId: reportBooking.id,
+            productName: reportBooking.productName,
+            productCode: reportBooking.productCode,
+            reportYear: reportBooking.reportYear ?? null,
+            paymentStatus: reportBooking.paymentStatus,
+            reportStatus: reportBooking.reportStatus,
+            pdfUrl,
+            downloadCount: reportBooking.downloadCount ?? 0,
+            generatedAt: reportBooking.generatedAt?.toISOString() || null,
+          };
+        };
+
+        // =====================================================
+        // 7. CHECK EXISTING GENERATED PDF
+        // =====================================================
+        // One paid booking generates one report.
+        // If already generated, return the existing PDF.
+
+        if (booking.reportStatus === "READY") {
+          const existingPdfUrl = extractKundaliPdfUrl({
+            status: true,
+            pdf_url: booking.pdfPath,
+          });
+
+          if (!existingPdfUrl) {
+            throw new Error("Saved matchmaking PDF URL is invalid");
+          }
+
+          return buildReportResponse(
+            booking,
+            true,
+            "Matchmaking report is ready to download",
+            existingPdfUrl,
+          );
+        }
+
+        // =====================================================
+        // 8. CHECK GENERATING STATUS
+        // =====================================================
+
+        if (booking.reportStatus === "GENERATING") {
+          return buildReportResponse(
+            booking,
+            false,
+            "Your matchmaking report is currently being generated. Please try again shortly.",
+          );
+        }
+
+        // =====================================================
+        // 9. VALIDATE REQUEST PAYLOAD
+        // =====================================================
+
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          throw new Error("Matchmaking payload is required");
+        }
+
+        // =====================================================
+        // 10. VALIDATION HELPERS
+        // =====================================================
+
+        const validateString = (value, fieldName) => {
+          if (typeof value !== "string" || !value.trim()) {
+            throw new Error(`${fieldName} is required`);
+          }
+
+          return value.trim();
+        };
+
+        const validateNumber = (
+          value,
+          fieldName,
+          min,
+          max,
+          integer = false,
+        ) => {
+          if (typeof value !== "number" || !Number.isFinite(value)) {
+            throw new Error(`Invalid ${fieldName}`);
+          }
+
+          if (value < min || value > max) {
+            throw new Error(`${fieldName} must be between ${min} and ${max}`);
+          }
+
+          if (integer && !Number.isInteger(value)) {
+            throw new Error(`${fieldName} must be an integer`);
+          }
+
+          return value;
+        };
+
+        const validateBoolean = (value, fieldName) => {
+          if (typeof value !== "boolean") {
+            throw new Error(`${fieldName} must be a boolean`);
+          }
+
+          return value;
+        };
+
+        const validateBirthDate = (day, month, year, person) => {
+          const date = new Date(Date.UTC(year, month - 1, day));
+
+          if (
+            date.getUTCFullYear() !== year ||
+            date.getUTCMonth() !== month - 1 ||
+            date.getUTCDate() !== day
+          ) {
+            throw new Error(`Invalid ${person} birth date`);
+          }
+
+          const today = new Date();
+
+          today.setUTCHours(0, 0, 0, 0);
+
+          if (date > today) {
+            throw new Error(`${person} birth date cannot be in the future`);
+          }
+        };
+
+        const currentYear = new Date().getFullYear();
+
+        // =====================================================
+        // 11. VALIDATE MALE BIRTH DETAILS
+        // =====================================================
+
+        const maleDetails = {
+          m_first_name: validateString(payload.m_first_name, "Male first name"),
+
+          m_last_name: String(payload.m_last_name ?? "").trim(),
+
+          m_day: validateNumber(payload.m_day, "Male birth day", 1, 31, true),
+
+          m_month: validateNumber(
+            payload.m_month,
+            "Male birth month",
+            1,
+            12,
+            true,
+          ),
+
+          m_year: validateNumber(
+            payload.m_year,
+            "Male birth year",
+            1900,
+            currentYear,
+            true,
+          ),
+
+          m_hour: validateNumber(
+            payload.m_hour,
+            "Male birth hour",
+            0,
+            23,
+            true,
+          ),
+
+          m_minute: validateNumber(
+            payload.m_minute,
+            "Male birth minute",
+            0,
+            59,
+            true,
+          ),
+
+          m_latitude: validateNumber(
+            payload.m_latitude,
+            "Male latitude",
+            -90,
+            90,
+          ),
+
+          m_longitude: validateNumber(
+            payload.m_longitude,
+            "Male longitude",
+            -180,
+            180,
+          ),
+
+          m_timezone: validateNumber(
+            payload.m_timezone,
+            "Male timezone",
+            -12,
+            14,
+          ),
+
+          m_place: validateString(payload.m_place, "Male birth place"),
+        };
+
+        validateBirthDate(
+          maleDetails.m_day,
+          maleDetails.m_month,
+          maleDetails.m_year,
+          "Male",
+        );
+
+        // =====================================================
+        // 12. VALIDATE FEMALE BIRTH DETAILS
+        // =====================================================
+
+        const femaleDetails = {
+          f_first_name: validateString(
+            payload.f_first_name,
+            "Female first name",
+          ),
+
+          f_last_name: String(payload.f_last_name ?? "").trim(),
+
+          f_day: validateNumber(payload.f_day, "Female birth day", 1, 31, true),
+
+          f_month: validateNumber(
+            payload.f_month,
+            "Female birth month",
+            1,
+            12,
+            true,
+          ),
+
+          f_year: validateNumber(
+            payload.f_year,
+            "Female birth year",
+            1900,
+            currentYear,
+            true,
+          ),
+
+          f_hour: validateNumber(
+            payload.f_hour,
+            "Female birth hour",
+            0,
+            23,
+            true,
+          ),
+
+          f_minute: validateNumber(
+            payload.f_minute,
+            "Female birth minute",
+            0,
+            59,
+            true,
+          ),
+
+          f_latitude: validateNumber(
+            payload.f_latitude,
+            "Female latitude",
+            -90,
+            90,
+          ),
+
+          f_longitude: validateNumber(
+            payload.f_longitude,
+            "Female longitude",
+            -180,
+            180,
+          ),
+
+          f_timezone: validateNumber(
+            payload.f_timezone,
+            "Female timezone",
+            -12,
+            14,
+          ),
+
+          f_place: validateString(payload.f_place, "Female birth place"),
+        };
+
+        validateBirthDate(
+          femaleDetails.f_day,
+          femaleDetails.f_month,
+          femaleDetails.f_year,
+          "Female",
+        );
+
+        // =====================================================
+        // 13. VALIDATE REPORT LANGUAGE
+        // =====================================================
+
+        const language = String(payload.language || "en")
+          .trim()
+          .toLowerCase();
+
+        const languageMap = {
+          en: "en",
+          english: "en",
+          hi: "hi",
+          hindi: "hi",
+          "en-in": "en",
+          "hi-in": "hi",
+        };
+
+        const reportLanguage = languageMap[language];
+
+        if (!reportLanguage) {
+          throw new Error("Unsupported report language");
+        }
+
+        // =====================================================
+        // 14. VALIDATE CHART STYLE
+        // =====================================================
+
+        const chartStyle = String(payload.chart_style || "NORTH_INDIAN")
+          .trim()
+          .toUpperCase();
+
+        const allowedChartStyles = [
+          "NORTH_INDIAN",
+          "SOUTH_INDIAN",
+          "EAST_INDIAN",
+        ];
+
+        if (!allowedChartStyles.includes(chartStyle)) {
+          throw new Error("Invalid chart style");
+        }
+
+        // =====================================================
+        // 15. VALIDATE MATCHMAKING OPTIONS
+        // =====================================================
+
+        const ashtakoot = validateBoolean(
+          payload.ashtakoot ?? true,
+          "ashtakoot",
+        );
+
+        const dashakoot = validateBoolean(
+          payload.dashakoot ?? true,
+          "dashakoot",
+        );
+
+        const papasamyam = validateBoolean(
+          payload.papasamyam ?? true,
+          "papasamyam",
+        );
+
+        // =====================================================
+        // 16. VALIDATE API CONFIGURATION
+        // =====================================================
+
+        const apiKey = String(process.env.ASTROLOGY_PDF_API_KEY || "").trim();
+
+        if (!apiKey) {
+          throw new Error("Astrology PDF API key is not configured");
+        }
+
+        const apiUrl = "https://pdf.astrologyapi.com/v1/match_making_pdf";
+
+        // =====================================================
+        // 17. PREPARE THIRD-PARTY API PAYLOAD
+        // =====================================================
+        // All male and female birth details are received
+        // directly from the frontend.
+
+        const requestPayload = {
+          ...maleDetails,
+          ...femaleDetails,
+
+          ashtakoot,
+          dashakoot,
+          papasamyam,
+
+          chart_style: chartStyle,
+          language: reportLanguage,
+
+          // Company branding
+
+          logo_url: process.env.ASTROLOGY_LOGO_URL || "",
+
+          footer_link:
+            process.env.ASTROLOGY_FOOTER_LINK || "https://dhwaniastro.com",
+
+          company_name:
+            process.env.ASTROLOGY_COMPANY_NAME || "Dhwani Astro LLP",
+
+          company_info:
+            process.env.ASTROLOGY_COMPANY_INFO ||
+            "Astrology consultation and horoscope services",
+
+          domain_url:
+            process.env.ASTROLOGY_DOMAIN_URL || "https://dhwaniastro.com",
+
+          company_email: process.env.ASTROLOGY_COMPANY_EMAIL || "",
+
+          company_landline: process.env.ASTROLOGY_COMPANY_LANDLINE || "",
+
+          company_mobile: process.env.ASTROLOGY_COMPANY_MOBILE || "",
+        };
+
+        // =====================================================
+        // 18. CLAIM REPORT GENERATION
+        // =====================================================
+        // Prevent duplicate third-party API calls.
+
+        const claimedBooking = await prisma.kundaliBooking.updateMany({
+          where: {
+            id: booking.id,
+            userId,
+            productCode: booking.productCode,
+            paymentStatus: "SUCCESS",
+            reportStatus: {
+              in: ["PENDING", "FAILED"],
+            },
+          },
+          data: {
+            reportStatus: "GENERATING",
+            generationError: null,
+          },
+        });
+
+        // =====================================================
+        // 19. HANDLE CONCURRENT REQUEST
+        // =====================================================
+
+        if (claimedBooking.count === 0) {
+          const latestBooking = await prisma.kundaliBooking.findFirst({
+            where: {
+              id: booking.id,
+              userId,
+              productCode: booking.productCode,
+            },
+          });
+
+          if (!latestBooking || latestBooking.paymentStatus !== "SUCCESS") {
+            throw new Error(
+              "Matchmaking booking is not available for download",
+            );
+          }
+
+          if (latestBooking.reportStatus === "READY") {
+            const existingPdfUrl = extractKundaliPdfUrl({
+              status: true,
+              pdf_url: latestBooking.pdfPath,
+            });
+
+            if (!existingPdfUrl) {
+              throw new Error("Saved matchmaking PDF URL is invalid");
+            }
+
+            return buildReportResponse(
+              latestBooking,
+              true,
+              "Matchmaking report is ready to download",
+              existingPdfUrl,
+            );
+          }
+
+          if (latestBooking.reportStatus === "GENERATING") {
+            return buildReportResponse(
+              latestBooking,
+              false,
+              "Your matchmaking report is currently being generated",
+            );
+          }
+
+          throw new Error("Unable to start matchmaking report generation");
+        }
+
+        claimedGeneration = true;
+
+        console.log("[MATCHMAKING REPORT GENERATING]", {
+          bookingId: booking.id,
+          productCode,
+          language: reportLanguage,
+          chartStyle,
+          ashtakoot,
+          dashakoot,
+          papasamyam,
+        });
+
+        // =====================================================
+        // 20. CALL MATCHMAKING PDF API
+        // =====================================================
+
+        const response = await fetch(apiUrl, {
+          method: "POST",
+
+          headers: {
+            "x-astrologyapi-key": apiKey,
+            "Accept-Language": reportLanguage,
+            "Content-Type": "application/json",
+          },
+
+          body: JSON.stringify(requestPayload),
+
+          signal: AbortSignal.timeout(120000),
+
+          redirect: "error",
+        });
+
+        console.log("[MATCHMAKING API RESPONSE]", {
+          bookingId: booking.id,
+          status: response.status,
+          ok: response.ok,
+        });
+
+        // =====================================================
+        // 21. VALIDATE HTTP RESPONSE
+        // =====================================================
+
+        if (!response.ok) {
+          console.error("[MATCHMAKING API HTTP ERROR]", {
+            bookingId: booking.id,
+            status: response.status,
+          });
+
+          throw new Error(
+            `Matchmaking PDF API failed with status ${response.status}`,
+          );
+        }
+
+        // =====================================================
+        // 22. PARSE API RESPONSE
+        // =====================================================
+
+        let pdfResponse;
+
+        try {
+          pdfResponse = await response.json();
+        } catch {
+          throw new Error(
+            "Invalid JSON response received from Matchmaking API",
+          );
+        }
+
+        console.log("[MATCHMAKING PDF RESPONSE]", {
+          bookingId: booking.id,
+          status: pdfResponse?.status,
+          hasPdfUrl: Boolean(pdfResponse?.pdf_url),
+        });
+
+        // =====================================================
+        // 23. VALIDATE API STATUS
+        // =====================================================
+
+        if (pdfResponse?.status !== true) {
+          throw new Error(
+            "Astrology API could not generate the matchmaking report",
+          );
+        }
+
+        // =====================================================
+        // 24. EXTRACT PDF URL
+        // =====================================================
+
+        const pdfUrl = extractKundaliPdfUrl(pdfResponse);
+
+        if (!pdfUrl) {
+          throw new Error(
+            "Valid matchmaking PDF URL not received from Astrology API",
+          );
+        }
+
+        // =====================================================
+        // 25. SAVE GENERATED PDF
+        // =====================================================
+
+        const savedReport = await prisma.kundaliBooking.updateMany({
+          where: {
+            id: booking.id,
+            userId,
+            productCode: booking.productCode,
+            paymentStatus: "SUCCESS",
+            reportStatus: "GENERATING",
+          },
+          data: {
+            pdfPath: pdfUrl,
+            reportStatus: "READY",
+            generatedAt: new Date(),
+            generationError: null,
+          },
+        });
+
+        if (savedReport.count === 0) {
+          throw new Error("Unable to save generated matchmaking report");
+        }
+
+        claimedGeneration = false;
+
+        // =====================================================
+        // 26. FETCH UPDATED BOOKING
+        // =====================================================
+
+        const updatedBooking = await prisma.kundaliBooking.findFirst({
+          where: {
+            id: booking.id,
+            userId,
+            paymentStatus: "SUCCESS",
+            reportStatus: "READY",
+          },
+        });
+
+        if (!updatedBooking) {
+          throw new Error("Generated matchmaking report is not available");
+        }
+
+        // =====================================================
+        // 27. SUCCESS LOG
+        // =====================================================
+
+        console.log("[MATCHMAKING PDF GENERATED SUCCESSFULLY]", {
+          bookingId: updatedBooking.id,
+          productName: updatedBooking.productName,
+          productCode: updatedBooking.productCode,
+          paymentStatus: updatedBooking.paymentStatus,
+          reportStatus: updatedBooking.reportStatus,
+          generatedAt: updatedBooking.generatedAt,
+        });
+
+        // =====================================================
+        // 28. RETURN RESPONSE
+        // =====================================================
+
+        return buildReportResponse(
+          updatedBooking,
+          true,
+          "Matchmaking report generated successfully",
+          updatedBooking.pdfPath,
+        );
+      } catch (error) {
+        console.error("[downloadMatchmakingReport ERROR]", error.message);
+
+        // =====================================================
+        // 29. UPDATE FAILED GENERATION STATUS
+        // =====================================================
+
+        if (claimedGeneration && currentBookingId && currentUserId) {
+          try {
+            await prisma.kundaliBooking.updateMany({
+              where: {
+                id: currentBookingId,
+                userId: currentUserId,
+                reportStatus: "GENERATING",
+              },
+              data: {
+                reportStatus: "FAILED",
+
+                generationError: String(
+                  error.message || "PDF generation failed",
+                ).slice(0, 500),
+              },
+            });
+          } catch (updateError) {
+            console.error(
+              "[MATCHMAKING STATUS UPDATE FAILED]",
+              updateError.message,
+            );
+          }
+        }
+
+        // =====================================================
+        // 30. HANDLE API TIMEOUT
+        // =====================================================
+
+        if (error.name === "TimeoutError" || error.name === "AbortError") {
+          throw new Error(
+            "Matchmaking report generation timed out. Please contact support before retrying.",
+          );
+        }
+
+        throw new Error(
+          error.message || "Failed to download matchmaking report",
+        );
       }
     },
   },

@@ -2323,6 +2323,59 @@ type UserActiveChatCallResponse {
 }
   #---------END CHAT CALL---------
 
+  #---------MATCHMAKING KUNDALI--
+  input MatchmakingReportInput {
+  # Male birth details
+
+  m_first_name: String!
+  m_last_name: String
+  m_day: Int!
+  m_month: Int!
+  m_year: Int!
+  m_hour: Int!
+  m_minute: Int!
+  m_latitude: Float!
+  m_longitude: Float!
+  m_timezone: Float!
+  m_place: String!
+
+  # Female birth details
+
+  f_first_name: String!
+  f_last_name: String
+  f_day: Int!
+  f_month: Int!
+  f_year: Int!
+  f_hour: Int!
+  f_minute: Int!
+  f_latitude: Float!
+  f_longitude: Float!
+  f_timezone: Float!
+  f_place: String!
+
+  # Report configuration
+
+  ashtakoot: Boolean = true
+  dashakoot: Boolean = true
+  papasamyam: Boolean = true
+  chart_style: String = "NORTH_INDIAN"
+  language: String = "en"
+}
+  type DownloadMatchmakingReportResponse {
+  success: Boolean!
+  message: String!
+  bookingId: ID!
+  productName: String
+  productCode: String
+  reportYear: Int
+  paymentStatus: String
+  reportStatus: String
+  pdfUrl: String
+  downloadCount: Int
+  generatedAt: String
+}
+  #-------END MATCHMAKING----
+
   type Query {
     # puja services
     pujaServices: [PujaService!]!
@@ -2616,5 +2669,11 @@ type UserActiveChatCallResponse {
       input: VerifyKundaliReportCouponInput!
     ): VerifyKundaliReportCouponResponse!
     downloadKundaliReport(bookingId: ID!): DownloadKundaliReportResponse!
+
+    downloadMatchmakingReport(
+  bookingId: ID!
+  payload: MatchmakingReportInput!
+): DownloadMatchmakingReportResponse!
+
   }
 `;
