@@ -2295,67 +2295,24 @@ module.exports = gql`
   CALL
 }
 
-enum UserActiveSessionDurationSource {
-  REDIS
-  WALLET_ESTIMATE
-  UNAVAILABLE
+enum UserActiveSessionType {
+  CHAT
+  CALL
 }
 
 type UserActiveChatCallData {
   type: UserActiveSessionType!
 
-  # Room and call details
   roomId: String
   callId: String
 
-  # Session details
   sessionId: String!
   userId: String!
   astrologerId: String!
+  astrologerName: String
 
-  # Intake details
   intakeId: String
-
-  # User birth details
-  userName: String
-  dob: String
-  birthTime: String
-  gender: String
-  occupation: String
-  birthPlace: String
-
-  # Birth location coordinates
-  latitude: Float
-  longitude: Float
-
-  # Session timing in milliseconds
-  startTime: Float!
-  endTime: Float
-
-  # Pricing and offers
-  appliedOffer: String
-  ratePerMin: Float!
-
-  # Duration in minutes
-  chatTime: Float
-  callTime: Float
-
-  # Duration in seconds
-  totalSeconds: Int
-  elapsedSeconds: Int!
   remainingSeconds: Int
-
-  # Remaining duration in minutes
-  remainingMinutes: Int
-
-  # Timing availability
-  timingAvailable: Boolean!
-
-  # Duration source
-  durationSource: UserActiveSessionDurationSource!
-
-  # Session expiry status
-  isExpired: Boolean!
 }
 
 type UserActiveChatCallResponse {
