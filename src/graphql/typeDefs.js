@@ -2056,6 +2056,7 @@ module.exports = gql`
     id: ID!
     name: String!
     code: String!
+    category: String!
     description: String
     image: String
     price: Float!
