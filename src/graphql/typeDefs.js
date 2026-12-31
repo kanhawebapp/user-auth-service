@@ -2374,6 +2374,149 @@ type UserActiveChatCallResponse {
   downloadCount: Int
   generatedAt: String
 }
+
+type KundaliReportPaymentLog {
+  id: ID!
+  userId: ID!
+  bookingId: ID!
+
+  kundaliProductId: ID!
+  productName: String
+  productCode: String
+  productImage: String
+  category: String
+
+  name: String
+  gender: String
+  dob: String
+  tob: String
+  pob: String
+
+  reportYear: Int
+  language: String
+
+  razorpayOrderId: String
+  razorpayPaymentId: String
+
+  amount: Float!
+  totalAmount: Float!
+  payableAmount: Float!
+
+  couponId: ID
+  discount: Float!
+  cashback: Float!
+
+  currency: String
+
+  status: PaymentOrderStatus!
+  paymentStatus: PaymentStatus!
+
+  failureReason: String
+
+  reportStatus: KundaliReportStatus!
+
+  canDownload: Boolean!
+
+  generatedAt: String
+
+  downloadCount: Int!
+  lastDownloadedAt: String
+
+  paidAt: String
+  createdAt: String!
+  updatedAt: String!
+}
+
+type KundaliReportPaymentLogPagination {
+  totalRecords: Int!
+  totalPages: Int!
+  currentPage: Int!
+  limit: Int!
+}
+
+type KundaliReportPaymentLogsResponse {
+  success: Boolean!
+  message: String!
+  data: [KundaliReportPaymentLog!]!
+  pagination: KundaliReportPaymentLogPagination!
+}
+
+type KundaliReportInvoice {
+  id: ID!
+
+  invoiceNo: String!
+  transactionId: String!
+  paymentOrderId: ID!
+  bookingId: ID!
+  userId: ID!
+
+  razorpayOrderId: String
+  razorpayPaymentId: String
+
+  kundaliProductId: ID!
+  productName: String
+  productCode: String
+  productImage: String
+  category: String
+
+  reportYear: Int
+  language: String
+  reportStatus: KundaliReportStatus
+
+  serviceType: String
+  serviceId: ID
+  serviceName: String
+
+  originalAmount: Float!
+  amount: Float!
+  discount: Float!
+  cashback: Float!
+  taxableAmount: Float!
+
+  sgst: Float
+  cgst: Float
+  igst: Float
+
+  sgstRate: Float
+  cgstRate: Float
+  igstRate: Float
+  gstRate: Float!
+
+  totalTax: Float!
+  totalAmount: Float!
+  amountReceived: Float!
+  amountInWords: String
+
+  currency: String
+  paymentStatus: PaymentOrderStatus!
+
+  userName: String
+  mobile: String
+  city: String
+  state: String
+  pincode: String
+  country: String
+  placeOfSupply: String
+
+  supplierGSTIN: String
+  supplierAddress: String
+  supplierState: String
+
+  website: String
+  email: String
+  recipientGSTIN: String
+  transactionHistoryUrl: String
+
+  hsnSac: String
+  reverseCharge: Boolean
+  panNumber: String
+
+  taxDetailsVerified: Boolean!
+
+  paidAt: String
+  createdAt: String!
+  updatedAt: String!
+}
   #-------END MATCHMAKING----
 
   type Query {
@@ -2661,209 +2804,7 @@ getKundaliReportInvoice(
 
     createHealingEnquiry(input: CreateHealingEnquiryInput!): HealingEnquiry!
 
-    type KundaliReportPaymentLog {
-  id: ID!
-  userId: ID!
-  bookingId: ID!
-
-  # Product information
-  kundaliProductId: ID!
-  productName: String
-  productCode: String
-  productImage: String
-  category: String
-
-  # Birth information
-  name: String
-  gender: String
-  dob: String
-  tob: String
-  pob: String
-
-  # Report information
-  reportYear: Int
-  language: String
-
-  # Payment information
-  razorpayOrderId: String
-  razorpayPaymentId: String
-
-  amount: Float!
-  totalAmount: Float!
-  payableAmount: Float!
-
-  couponId: ID
-  discount: Float!
-  cashback: Float!
-
-  currency: String
-
-  status: PaymentOrderStatus!
-  paymentStatus: PaymentStatus!
-
-  failureReason: String
-
-  # Report generation information
-  reportStatus: KundaliReportStatus!
-
-  canDownload: Boolean!
-
-  generatedAt: String
-
-  # Download information
-  downloadCount: Int!
-  lastDownloadedAt: String
-
-  # Timestamps
-  paidAt: String
-  createdAt: String!
-  updatedAt: String!
-}
-
-type KundaliReportPaymentLogPagination {
-  totalRecords: Int!
-  totalPages: Int!
-  currentPage: Int!
-  limit: Int!
-}
-
-type KundaliReportPaymentLogsResponse {
-  success: Boolean!
-  message: String!
-  data: [KundaliReportPaymentLog!]!
-  pagination: KundaliReportPaymentLogPagination!
-}
-
-type KundaliReportInvoice {
-  id: ID!
-
-  invoiceNo: String!
-
-  transactionId: String!
-
-  paymentOrderId: ID!
-
-  bookingId: ID!
-
-  userId: ID!
-
-  razorpayOrderId: String
-
-  razorpayPaymentId: String
-
-  # Product information
-
-  kundaliProductId: ID!
-
-  productName: String
-
-  productCode: String
-
-  productImage: String
-
-  category: String
-
-  reportYear: Int
-
-  language: String
-
-  reportStatus: KundaliReportStatus
-
-  # Existing service invoice compatibility
-
-  serviceType: String
-
-  serviceId: ID
-
-  serviceName: String
-
-  # Payment information
-
-  originalAmount: Float!
-
-  amount: Float!
-
-  discount: Float!
-
-  cashback: Float!
-
-  taxableAmount: Float!
-
-  sgst: Float
-
-  cgst: Float
-
-  igst: Float
-
-  sgstRate: Float
-
-  cgstRate: Float
-
-  igstRate: Float
-
-  gstRate: Float!
-
-  totalTax: Float!
-
-  totalAmount: Float!
-
-  amountReceived: Float!
-
-  amountInWords: String
-
-  currency: String
-
-  paymentStatus: PaymentOrderStatus!
-
-  # Customer information
-
-  userName: String
-
-  mobile: String
-
-  city: String
-
-  state: String
-
-  pincode: String
-
-  country: String
-
-  placeOfSupply: String
-
-  # Supplier information
-
-  supplierGSTIN: String
-
-  supplierAddress: String
-
-  supplierState: String
-
-  website: String
-
-  email: String
-
-  recipientGSTIN: String
-
-  transactionHistoryUrl: String
-
-  hsnSac: String
-
-  reverseCharge: Boolean
-
-  panNumber: String
-
-  taxDetailsVerified: Boolean!
-
-  # Timestamps
-
-  paidAt: String
-
-  createdAt: String!
-
-  updatedAt: String!
-}
-
+  
     #-------START KUNDALI REPORT------//
     createKundaliBooking(input: CreateKundaliBookingInput!): KundaliBooking!
     createKundaliOrder(
