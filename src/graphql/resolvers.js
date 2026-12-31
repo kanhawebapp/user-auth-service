@@ -5342,7 +5342,7 @@ module.exports = {
       }
     },
 
-    getKundaliReportInvoice: async (
+  getKundaliReportInvoice: async (
   _,
   { transactionId },
   { user },
@@ -5363,7 +5363,12 @@ module.exports = {
     // -----------------------------------------------------
     // 2. Find Kundali payment transaction
     // -----------------------------------------------------
-     console.log("transaction id ",transactionId,user.id,);
+
+    console.log("[getKundaliReportInvoice]", {
+      transactionId,
+      userId: user.id,
+    });
+
     const transaction = await prisma.kundaliPaymentOrder.findFirst({
       where: {
         id: transactionId,
@@ -5385,9 +5390,10 @@ module.exports = {
       },
     });
 
-
     if (!transaction) {
-      throw new Error("Kundali report payment transaction not found");
+      throw new Error(
+        "Kundali report payment transaction not found",
+      );
     }
 
     // -----------------------------------------------------
@@ -5407,7 +5413,9 @@ module.exports = {
     }
 
     if (booking.paymentStatus !== "SUCCESS") {
-      throw new Error("Kundali booking payment is not completed");
+      throw new Error(
+        "Kundali booking payment is not completed",
+      );
     }
 
     const product = booking.kundaliProduct;
@@ -5417,7 +5425,11 @@ module.exports = {
     // -----------------------------------------------------
 
     const roundAmount = (value) => {
-      return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+      return (
+        Math.round(
+          (Number(value) + Number.EPSILON) * 100,
+        ) / 100
+      );
     };
 
     // Original product amount before discount
@@ -5425,16 +5437,24 @@ module.exports = {
       transaction.totalAmount ?? booking.amount ?? 0,
     );
 
-    const discount = roundAmount(transaction.discount ?? 0);
+    const discount = roundAmount(
+      transaction.discount ?? 0,
+    );
 
-    const cashback = roundAmount(transaction.cashback ?? 0);
+    const cashback = roundAmount(
+      transaction.cashback ?? 0,
+    );
 
     // Actual payable amount after discount
     const totalAmount = roundAmount(
-      transaction.payableAmount ?? originalAmount - discount,
+      transaction.payableAmount ??
+        originalAmount - discount,
     );
 
-    if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+    if (
+      !Number.isFinite(totalAmount) ||
+      totalAmount < 0
+    ) {
       throw new Error("Invalid transaction amount");
     }
 
@@ -5443,8 +5463,6 @@ module.exports = {
     // -----------------------------------------------------
 
     // Assumption: GST-inclusive pricing at 18%.
-    // Replace with stored tax details when available.
-
     const gstRate = 18;
 
     const taxableAmount = roundAmount(
@@ -5459,41 +5477,66 @@ module.exports = {
     // 6. Resolve billing address
     // -----------------------------------------------------
 
-    const userName = transaction.user?.name || "-";
+    const userName =
+      transaction.user?.name || "-";
 
-    const city = transaction.user?.city || "-";
+    const mobile =
+      transaction.user?.mobile || "-";
 
-    const state = transaction.user?.state || "-";
+    // Fetch billing location directly from payment order
+    const country =
+      transaction.country?.trim() || "-";
 
-    const pincode = transaction.user?.pincode || "-";
+    const state =
+      transaction.state?.trim() || "-";
 
-    const country = transaction.user?.country || "-";
+    const city =
+      transaction.city?.trim() || "-";
+
+    const platform =
+      transaction.platform?.trim().toUpperCase() || "-";
+
+    // Pincode is not available in KundaliPaymentOrder
+    const pincode =
+      transaction.user?.pincode || "-";
 
     // Supplier is registered in Delhi
     const supplierState = "Delhi";
 
-    const normalizedState = String(state)
+    const normalizedState = state
       .trim()
       .toLowerCase();
 
-    const normalizedCountry = String(country)
+    const normalizedCountry = country
       .trim()
       .toLowerCase();
 
-    const isIndianCustomer = ["india", "in", "ind"].includes(
-      normalizedCountry,
-    );
+    const isIndianCustomer = [
+      "india",
+      "in",
+      "ind",
+    ].includes(normalizedCountry);
 
     const isDelhiCustomer = [
       "delhi",
       "new delhi",
       "nct of delhi",
-      "delhi ncr",
+      "delhi nct",
       "national capital territory of delhi",
+      "07",
     ].includes(normalizedState);
 
     const hasBillingState = Boolean(
-      normalizedState && normalizedState !== "-",
+      normalizedState &&
+      ![
+        "-",
+        "unknown",
+        "null",
+        "undefined",
+        "n/a",
+        "delhi ncr",
+        "ncr",
+      ].includes(normalizedState),
     );
 
     // -----------------------------------------------------
@@ -5511,8 +5554,12 @@ module.exports = {
     let taxDetailsVerified = false;
 
     if (isIndianCustomer && hasBillingState) {
-      if (isDelhiCustomer && normalizedState !== "delhi ncr") {
+      if (isDelhiCustomer) {
+        // -----------------------------------------------
         // Intra-state transaction
+        // Delhi supplier + Delhi customer
+        // -----------------------------------------------
+
         sgstRate = gstRate / 2;
         cgstRate = gstRate / 2;
         igstRate = 0;
@@ -5525,8 +5572,12 @@ module.exports = {
         igst = 0;
 
         taxDetailsVerified = true;
-      } else if (normalizedState !== "delhi ncr") {
+      } else {
+        // -----------------------------------------------
         // Inter-state transaction
+        // Delhi supplier + Other Indian state
+        // -----------------------------------------------
+
         sgstRate = 0;
         cgstRate = 0;
         igstRate = gstRate;
@@ -5557,9 +5608,6 @@ module.exports = {
     // 9. Generate invoice reference
     // -----------------------------------------------------
 
-    // Temporary reference until a permanent invoice number
-    // is stored in the database.
-
     const invoiceNo = `KND-INV-${transaction.id
       .replace(/-/g, "")
       .toUpperCase()}`;
@@ -5568,11 +5616,10 @@ module.exports = {
     // 10. Convert amount into words
     // -----------------------------------------------------
 
-    // const amountInWords = convertKundaliAmountInWords(
-    //   totalAmount,
-    // );
-
-    //console.log("amountInWords---------:",amountInWords);
+    const amountInWords =
+      (transaction.currency || "INR") === "INR"
+        ? convertKundaliAmountInWords(totalAmount)
+        : null;
 
     // -----------------------------------------------------
     // 11. Return invoice details
@@ -5584,7 +5631,8 @@ module.exports = {
       invoiceNo,
 
       transactionId:
-        transaction.razorpayPaymentId || transaction.id,
+        transaction.razorpayPaymentId ||
+        transaction.id,
 
       paymentOrderId: transaction.id,
 
@@ -5618,7 +5666,8 @@ module.exports = {
 
       reportStatus: booking.reportStatus,
 
-      // Keep service fields for existing invoice UI
+      // Existing service invoice compatibility
+
       serviceType: "KUNDALI",
 
       serviceId: booking.kundaliProductId,
@@ -5640,11 +5689,15 @@ module.exports = {
       taxableAmount,
 
       sgst,
+
       cgst,
+
       igst,
 
       sgstRate,
+
       cgstRate,
+
       igstRate,
 
       gstRate,
@@ -5655,8 +5708,7 @@ module.exports = {
 
       amountReceived: totalAmount,
 
-      amountInWords: this.amountInWords ? this.amountInWords(amount) : null,
-
+      amountInWords,
 
       currency: transaction.currency || "INR",
 
@@ -5668,15 +5720,17 @@ module.exports = {
 
       userName,
 
-      mobile: transaction.user?.mobile || "-",
+      mobile,
 
-      city,
+      country,
 
       state,
 
+      city,
+
       pincode,
 
-      country,
+      platform,
 
       placeOfSupply: state,
 
@@ -5705,19 +5759,20 @@ module.exports = {
 
       panNumber: "ABBFM1961C",
 
-      // Indicates whether the tax split could be derived
-      // from the available customer location.
       taxDetailsVerified,
 
       // ---------------------------------------------------
       // Timestamps
       // ---------------------------------------------------
 
-      paidAt: transaction.paidAt?.toISOString() ?? null,
+      paidAt:
+        transaction.paidAt?.toISOString() ?? null,
 
-      createdAt: transaction.createdAt.toISOString(),
+      createdAt:
+        transaction.createdAt.toISOString(),
 
-      updatedAt: transaction.updatedAt.toISOString(),
+      updatedAt:
+        transaction.updatedAt.toISOString(),
     };
   } catch (error) {
     console.error(
@@ -5726,11 +5781,11 @@ module.exports = {
     );
 
     throw new Error(
-      error.message || "Failed to fetch Kundali report invoice",
+      error.message ||
+        "Failed to fetch Kundali report invoice",
     );
   }
 },
-
     getLiveStatus: async (_, { chatRoomId }, { user }) => {
       try {
         // Authentication
@@ -11320,7 +11375,7 @@ module.exports = {
 
     createKundaliBooking: async (_, { input }, context) => {
       try {
-        
+
         // =====================================================
         // 1. AUTHENTICATION
         // =====================================================

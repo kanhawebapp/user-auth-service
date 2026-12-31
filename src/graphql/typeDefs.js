@@ -2453,6 +2453,8 @@ type KundaliReportInvoice {
   razorpayOrderId: String
   razorpayPaymentId: String
 
+  # Product information
+
   kundaliProductId: ID!
   productName: String
   productCode: String
@@ -2463,9 +2465,13 @@ type KundaliReportInvoice {
   language: String
   reportStatus: KundaliReportStatus
 
+  # Service invoice compatibility
+
   serviceType: String
   serviceId: ID
   serviceName: String
+
+  # Payment information
 
   originalAmount: Float!
   amount: Float!
@@ -2480,23 +2486,33 @@ type KundaliReportInvoice {
   sgstRate: Float
   cgstRate: Float
   igstRate: Float
+
   gstRate: Float!
 
   totalTax: Float!
   totalAmount: Float!
   amountReceived: Float!
+
   amountInWords: String
 
   currency: String
   paymentStatus: PaymentOrderStatus!
 
+  # Customer information
+
   userName: String
   mobile: String
-  city: String
-  state: String
-  pincode: String
+
   country: String
+  state: String
+  city: String
+  pincode: String
+
+  platform: String
+
   placeOfSupply: String
+
+  # Supplier information
 
   supplierGSTIN: String
   supplierAddress: String
@@ -2504,6 +2520,7 @@ type KundaliReportInvoice {
 
   website: String
   email: String
+
   recipientGSTIN: String
   transactionHistoryUrl: String
 
@@ -2512,6 +2529,8 @@ type KundaliReportInvoice {
   panNumber: String
 
   taxDetailsVerified: Boolean!
+
+  # Timestamps
 
   paidAt: String
   createdAt: String!
