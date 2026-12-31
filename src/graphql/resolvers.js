@@ -5395,7 +5395,7 @@ module.exports = {
     // 3. Validate payment status
     // -----------------------------------------------------
 
-    if (transaction.status !== "SUCCESS") {
+    if (transaction.status !== "PAID") {
       throw new Error(
         "Invoice is available only for successful payments",
       );
