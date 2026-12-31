@@ -5569,9 +5569,11 @@ module.exports = {
     // 10. Convert amount into words
     // -----------------------------------------------------
 
-    const amountInWords = convertKundaliAmountInWords(
-      totalAmount,
-    );
+    // const amountInWords = convertKundaliAmountInWords(
+    //   totalAmount,
+    // );
+
+    //console.log("amountInWords---------:",amountInWords);
 
     // -----------------------------------------------------
     // 11. Return invoice details
@@ -5654,7 +5656,8 @@ module.exports = {
 
       amountReceived: totalAmount,
 
-      amountInWords,
+      amountInWords: this.amountInWords ? this.amountInWords(amount) : null,
+
 
       currency: transaction.currency || "INR",
 
