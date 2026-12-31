@@ -2353,8 +2353,10 @@ model KundaliPaymentOrder {
   cashback Decimal @default(0) @db.Decimal(12, 2)
 
   couponRedemptions CouponRedemption[]
-
-  // Payment status
+  country String?
+  state   String?
+  city    String?
+  platform String?
 
   currency String @default("INR")
 

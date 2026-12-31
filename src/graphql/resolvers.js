@@ -5385,7 +5385,6 @@ module.exports = {
       },
     });
 
-    console.log("---------transaction       ----------------",transaction);
 
     if (!transaction) {
       throw new Error("Kundali report payment transaction not found");
@@ -11321,6 +11320,7 @@ module.exports = {
 
     createKundaliBooking: async (_, { input }, context) => {
       try {
+        
         // =====================================================
         // 1. AUTHENTICATION
         // =====================================================
