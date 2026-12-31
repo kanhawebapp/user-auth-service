@@ -5363,7 +5363,7 @@ module.exports = {
     // -----------------------------------------------------
     // 2. Find Kundali payment transaction
     // -----------------------------------------------------
-
+     console.log("transaction id ",transactionId,user.id,);
     const transaction = await prisma.kundaliPaymentOrder.findFirst({
       where: {
         id: transactionId,
@@ -5384,6 +5384,8 @@ module.exports = {
         },
       },
     });
+
+    console.log("---------transaction       ----------------",transaction);
 
     if (!transaction) {
       throw new Error("Kundali report payment transaction not found");
