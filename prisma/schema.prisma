@@ -2375,7 +2375,7 @@ model KundaliPaymentOrder {
   @@index([createdAt])
 }
 
-//-------------------for subscription --------//
+//------------------- Subscription Module -------------------//
 
 enum SubscriptionStatus {
   PENDING
@@ -2397,6 +2397,9 @@ enum SubscriptionUsageStatus {
   CANCELLED
   REFUNDED
 }
+
+//------------------- Subscription Plan -------------------//
+
 model SubscriptionPlan {
   id String @id @default(uuid())
 
@@ -2425,19 +2428,22 @@ model SubscriptionPlan {
   allowedServices String[] @default(["CHAT", "CALL"])
 
   // Display information
-  badge      String?
-  sortOrder  Int     @default(0)
-  isPopular  Boolean @default(false)
-  isActive   Boolean @default(true)
+  badge     String?
+  sortOrder Int     @default(0)
+  isPopular Boolean @default(false)
+  isActive  Boolean @default(true)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Relations
   details       SubscriptionPlanDetail[]
   subscriptions UserSubscription[]
 
   @@index([isActive, sortOrder])
 }
+
+//------------------- Subscription Plan Details -------------------//
 
 model SubscriptionPlanDetail {
   id String @id @default(uuid())
@@ -2450,17 +2456,17 @@ model SubscriptionPlanDetail {
   sortOrder Int     @default(0)
   isActive  Boolean @default(true)
 
-  plan SubscriptionPlan @relation(
-    fields: [planId],
-    references: [id],
-    onDelete: Cascade
-  )
+  // Relation
+  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([planId])
 }
+
+//------------------- User Subscription -------------------//
+
 model UserSubscription {
   id String @id @default(uuid())
 
@@ -2492,21 +2498,16 @@ model UserSubscription {
   // Auto-renewal
   isAutoRenew Boolean @default(false)
 
-  cancelledAt DateTime?
+  cancelledAt  DateTime?
   cancelReason String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user User @relation(
-    fields: [userId],
-    references: [id]
-  )
+  // Relations
+  user User @relation(fields: [userId], references: [id])
 
-  plan SubscriptionPlan @relation(
-    fields: [planId],
-    references: [id]
-  )
+  plan SubscriptionPlan @relation(fields: [planId], references: [id])
 
   usages SubscriptionUsage[]
 
@@ -2515,6 +2516,9 @@ model UserSubscription {
   @@index([endDate])
   @@index([paymentId])
 }
+
+//------------------- Subscription Usage -------------------//
+
 model SubscriptionUsage {
   id String @id @default(uuid())
 
@@ -2529,7 +2533,7 @@ model SubscriptionUsage {
   status      SubscriptionUsageStatus @default(RESERVED)
 
   // Consultation limits
-  allowedMinutes Int
+  allowedMinutes  Int
   consumedMinutes Int @default(0)
 
   // Used for monthly quota calculation
@@ -2539,21 +2543,16 @@ model SubscriptionUsage {
   completedAt DateTime?
 
   // Refund if consultation is cancelled
-  isRefunded Boolean @default(false)
+  isRefunded   Boolean @default(false)
   refundReason String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  subscription UserSubscription @relation(
-    fields: [subscriptionId],
-    references: [id]
-  )
+  // Relations
+  subscription UserSubscription @relation(fields: [subscriptionId], references: [id])
 
-  astrologer Astrologer? @relation(
-    fields: [astrologerId],
-    references: [id]
-  )
+  astrologer Astrologer? @relation(fields: [astrologerId], references: [id])
 
   @@index([subscriptionId, status])
   @@index([astrologerId])
