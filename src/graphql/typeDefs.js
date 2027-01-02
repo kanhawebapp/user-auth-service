@@ -2637,7 +2637,21 @@ module.exports = gql`
     totalPages: Int!
   }
   #------END CODE SUBSCRIPTION ------
+type SubscriptionPlanInfo {
+  id: ID!
+  name: String!
+  code: String!
+  price: Float!
+  currency: String!
+  validityDays: Int!
+}
 
+type SubscriptionPlanAstrologer {
+  id: ID!
+  price: Float!
+  plan: SubscriptionPlanInfo
+  astrologer: Astrologer!
+}
   type Query {
     # puja services
     pujaServices: [PujaService!]!

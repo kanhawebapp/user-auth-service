@@ -6825,6 +6825,55 @@ module.exports = {
     );
   }
 },
+getSubscriptionPlanAstrologers: async (_, __, { prisma }) => {
+  return await prisma.subscriptionPlanAstrologer.findMany({
+    where: {
+      plan: {
+        code: "DHWANI_UNLIMITED",
+      },
+      astrologer: {
+        isDeleted: false,
+      },
+    },
+
+    include: {
+      plan: {
+        select: {
+          id: true,
+          name: true,
+          code: true,
+          price: true,
+          currency: true,
+          validityDays: true,
+        },
+      },
+
+      astrologer: {
+        select: {
+          id: true,
+          name: true,
+          displayName: true,
+          profilePic: true,
+          experience: true,
+          rating: true,
+          languages: true,
+          skills: true,
+          problems: true,
+          status: true,
+          isOnline: true,
+          isChatActive: true,
+          isCallActive: true,
+          isEligibleChat: true,
+          isEligibleCall: true,
+        },
+      },
+    },
+
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+},
   },
   //----------------start code for mutation ----------------------------
   Mutation: {
