@@ -348,6 +348,8 @@ model Astrologer {
   payouts          AstrologerPayout[]
   tax              AstrologerTax?
 
+  subscriptionPlanMappings SubscriptionPlanAstrologer[]
+
   liveInteractionRequests LiveInteractionRequest[]
   subscriptionUsages SubscriptionUsage[]
 
@@ -2342,12 +2344,10 @@ model KundaliPaymentOrder {
   razorpayPaymentId String? @unique
 
   // Payment amount
-
   totalAmount   Decimal @db.Decimal(12, 2)
   payableAmount Decimal @db.Decimal(12, 2)
 
   // Coupon information
-
   couponId String?
   coupon   Coupon? @relation(fields: [couponId], references: [id])
 
@@ -2355,9 +2355,13 @@ model KundaliPaymentOrder {
   cashback Decimal @default(0) @db.Decimal(12, 2)
 
   couponRedemptions CouponRedemption[]
+  // Customer location and platform
+  country  String?
+  state    String?
+  city     String?
+  platform String?
 
   // Payment status
-
   currency String @default("INR")
 
   status PaymentOrderStatus @default(CREATED)
@@ -2439,6 +2443,8 @@ model SubscriptionPlan {
   // Relations
   details       SubscriptionPlanDetail[]
   subscriptions UserSubscription[]
+
+  astrologerMappings SubscriptionPlanAstrologer[]
 
   @@index([isActive, sortOrder])
 }
@@ -2557,4 +2563,22 @@ model SubscriptionUsage {
   @@index([subscriptionId, status])
   @@index([astrologerId])
   @@index([quotaPeriodStart])
+}
+
+model SubscriptionPlanAstrologer {
+  id String @id @default(cuid())
+
+  planId       String
+  astrologerId String
+
+  price Float
+
+  plan       SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  astrologer Astrologer        @relation(fields: [astrologerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([planId, astrologerId])
+  @@index([planId])
+  @@index([astrologerId])
 }
