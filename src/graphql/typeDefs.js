@@ -2653,6 +2653,7 @@ type SubscriptionPlanAstrologer {
   astrologer: Astrologer!
 }
   type Query {
+   getSubscriptionPlanAstrologers: [SubscriptionPlanAstrologer!]!
     # puja services
     pujaServices: [PujaService!]!
     pujaService(id: ID, slug: String): PujaService
