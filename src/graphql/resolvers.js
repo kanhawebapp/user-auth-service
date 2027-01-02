@@ -6620,113 +6620,99 @@ module.exports = {
         throw new Error(error.message || "Failed to fetch active chat or call");
       }
     },
-    getSubscriptionPlans: async (_, { filter }, { user }) => {
-      try {
-        // 1. Authentication
+    getSubscriptionPlans: async (_, { filter }) => {
+  try {
+    // 1. Extract filters
 
-        if (!user?.id) {
-          throw new Error("Unauthorized: Please login to continue");
-        }
+    const {
+      page = 1,
+      limit = 10,
+      search,
+      isPopular,
+      quotaPeriod,
+      serviceType,
+    } = filter || {};
 
-        // 2. Extract filters
+    // 2. Pagination
 
-        const {
-          page = 1,
-          limit = 10,
-          search,
-          isPopular,
-          quotaPeriod,
-          serviceType,
-        } = filter || {};
+    const currentPage = Math.max(1, Number(page) || 1);
 
-        // 3. Pagination
+    const pageLimit = Math.min(
+      100,
+      Math.max(1, Number(limit) || 10),
+    );
 
-        const currentPage = Math.max(1, Number(page) || 1);
+    const skip = (currentPage - 1) * pageLimit;
 
-        const pageLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+    // 3. Build where condition
 
-        const skip = (currentPage - 1) * pageLimit;
+    const where = {
+      isActive: true,
 
-        // 4. Build where condition
+      ...(typeof isPopular === "boolean" && {
+        isPopular,
+      }),
 
-        const where = {
-          isActive: true,
+      ...(quotaPeriod && {
+        quotaPeriod,
+      }),
+    };
 
-          ...(typeof isPopular === "boolean" && {
-            isPopular,
-          }),
+    // 4. Search filter
 
-          ...(quotaPeriod && {
-            quotaPeriod,
-          }),
-        };
+    if (search?.trim()) {
+      const searchValue = search.trim();
 
-        // 5. Search filter
+      where.OR = [
+        {
+          name: {
+            contains: searchValue,
+            mode: "insensitive",
+          },
+        },
 
-        if (search?.trim()) {
-          const searchValue = search.trim();
+        {
+          code: {
+            contains: searchValue,
+            mode: "insensitive",
+          },
+        },
 
-          where.OR = [
-            {
-              name: {
-                contains: searchValue,
-                mode: "insensitive",
-              },
-            },
+        {
+          description: {
+            contains: searchValue,
+            mode: "insensitive",
+          },
+        },
+      ];
+    }
 
-            {
-              code: {
-                contains: searchValue,
-                mode: "insensitive",
-              },
-            },
+    // 5. Service type filter
 
-            {
-              description: {
-                contains: searchValue,
-                mode: "insensitive",
-              },
-            },
-          ];
-        }
+    if (serviceType?.trim()) {
+      const service = serviceType.trim().toUpperCase();
 
-        // 6. Service type filter
+      const validServices = ["CHAT", "CALL"];
 
-        if (serviceType?.trim()) {
-          const service = serviceType.trim().toUpperCase();
+      if (!validServices.includes(service)) {
+        throw new Error("Invalid subscription service type");
+      }
 
-          const validServices = ["CHAT", "CALL"];
+      where.allowedServices = {
+        has: service,
+      };
+    }
 
-          if (!validServices.includes(service)) {
-            throw new Error("Invalid subscription service type");
-          }
+    // 6. Fetch subscription plans and total count
 
-          where.allowedServices = {
-            has: service,
-          };
-        }
+    const [subscriptionPlans, totalCount] = await Promise.all([
+      prisma.subscriptionPlan.findMany({
+        where,
 
-        // 7. Fetch subscription plans and total count
-
-        const [subscriptionPlans, totalCount] = await Promise.all([
-          prisma.subscriptionPlan.findMany({
-            where,
-
-            include: {
-              details: {
-                where: {
-                  isActive: true,
-                },
-
-                orderBy: [
-                  {
-                    sortOrder: "asc",
-                  },
-                  {
-                    id: "asc",
-                  },
-                ],
-              },
+        include: {
+          details: {
+            where: {
+              isActive: true,
             },
 
             orderBy: [
@@ -6734,98 +6720,111 @@ module.exports = {
                 sortOrder: "asc",
               },
               {
-                createdAt: "desc",
-              },
-              {
                 id: "asc",
               },
             ],
+          },
+        },
 
-            skip,
+        orderBy: [
+          {
+            sortOrder: "asc",
+          },
+          {
+            createdAt: "desc",
+          },
+          {
+            id: "asc",
+          },
+        ],
 
-            take: pageLimit,
-          }),
+        skip,
 
-          prisma.subscriptionPlan.count({
-            where,
-          }),
-        ]);
+        take: pageLimit,
+      }),
 
-        // 8. Return response
+      prisma.subscriptionPlan.count({
+        where,
+      }),
+    ]);
 
-        return {
-          success: true,
+    // 7. Return response
 
-          message: "Subscription plans fetched successfully",
+    return {
+      success: true,
 
-          data: subscriptionPlans.map((plan) => ({
-            id: plan.id,
+      message: "Subscription plans fetched successfully",
 
-            name: plan.name,
+      data: subscriptionPlans.map((plan) => ({
+        id: plan.id,
 
-            code: plan.code,
+        name: plan.name,
 
-            description: plan.description,
+        code: plan.code,
 
-            price: plan.price,
+        description: plan.description,
 
-            currency: plan.currency,
+        price: plan.price,
 
-            validityDays: plan.validityDays,
+        currency: plan.currency,
 
-            unlimitedSessions: plan.unlimitedSessions,
+        validityDays: plan.validityDays,
 
-            sessionsPerPeriod: plan.sessionsPerPeriod,
+        unlimitedSessions: plan.unlimitedSessions,
 
-            quotaPeriod: plan.quotaPeriod,
+        sessionsPerPeriod: plan.sessionsPerPeriod,
 
-            maxMinutesPerSession: plan.maxMinutesPerSession,
+        quotaPeriod: plan.quotaPeriod,
 
-            allowedServices: plan.allowedServices,
+        maxMinutesPerSession: plan.maxMinutesPerSession,
 
-            badge: plan.badge,
+        allowedServices: plan.allowedServices,
 
-            sortOrder: plan.sortOrder,
+        badge: plan.badge,
 
-            isPopular: plan.isPopular,
+        sortOrder: plan.sortOrder,
 
-            isActive: plan.isActive,
+        isPopular: plan.isPopular,
 
-            details: plan.details.map((detail) => ({
-              id: detail.id,
+        isActive: plan.isActive,
 
-              planId: detail.planId,
+        details: plan.details.map((detail) => ({
+          id: detail.id,
 
-              title: detail.title,
+          planId: detail.planId,
 
-              description: detail.description,
+          title: detail.title,
 
-              sortOrder: detail.sortOrder,
+          description: detail.description,
 
-              isActive: detail.isActive,
+          sortOrder: detail.sortOrder,
 
-              createdAt: detail.createdAt?.toISOString(),
+          isActive: detail.isActive,
 
-              updatedAt: detail.updatedAt?.toISOString(),
-            })),
+          createdAt: detail.createdAt?.toISOString(),
 
-            createdAt: plan.createdAt?.toISOString(),
+          updatedAt: detail.updatedAt?.toISOString(),
+        })),
 
-            updatedAt: plan.updatedAt?.toISOString(),
-          })),
+        createdAt: plan.createdAt?.toISOString(),
 
-          totalCount,
+        updatedAt: plan.updatedAt?.toISOString(),
+      })),
 
-          currentPage,
+      totalCount,
 
-          totalPages: Math.ceil(totalCount / pageLimit),
-        };
-      } catch (error) {
-        console.error("getSubscriptionPlans error:", error);
+      currentPage,
 
-        throw new Error(error.message || "Failed to fetch subscription plans");
-      }
-    },
+      totalPages: Math.ceil(totalCount / pageLimit),
+    };
+  } catch (error) {
+    console.error("getSubscriptionPlans error:", error);
+
+    throw new Error(
+      error.message || "Failed to fetch subscription plans",
+    );
+  }
+},
   },
   //----------------start code for mutation ----------------------------
   Mutation: {
