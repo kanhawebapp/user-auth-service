@@ -2276,267 +2276,367 @@ module.exports = gql`
   }
 
   type DownloadKundaliReportResponse {
-  success: Boolean!
-  message: String!
-  bookingId: ID!
-  productName: String!
-  productCode: String!
-  reportYear: Int
-  paymentStatus: PaymentStatus!
-  reportStatus: KundaliReportStatus!
-  pdfUrl: String
-  downloadCount: Int!
-  generatedAt: String
-}
+    success: Boolean!
+    message: String!
+    bookingId: ID!
+    productName: String!
+    productCode: String!
+    reportYear: Int
+    paymentStatus: PaymentStatus!
+    reportStatus: KundaliReportStatus!
+    pdfUrl: String
+    downloadCount: Int!
+    generatedAt: String
+  }
   #----------END KUNDALI REPORT----------------------
 
   #--------START GET ACTIVE CHAT CALL---API-----
   enum UserActiveSessionType {
-  CHAT
-  CALL
-}
+    CHAT
+    CALL
+  }
 
-enum UserActiveSessionType {
-  CHAT
-  CALL
-}
+  enum UserActiveSessionType {
+    CHAT
+    CALL
+  }
 
-type UserActiveChatCallData {
-  type: UserActiveSessionType!
+  type UserActiveChatCallData {
+    type: UserActiveSessionType!
 
-  roomId: String
-  callId: String
+    roomId: String
+    callId: String
 
-  sessionId: String!
-  userId: String!
-  astrologerId: String!
-  astrologerName: String
+    sessionId: String!
+    userId: String!
+    astrologerId: String!
+    astrologerName: String
 
-  intakeId: String
-  remainingSeconds: Int
-}
+    intakeId: String
+    remainingSeconds: Int
+  }
 
-type UserActiveChatCallResponse {
-  success: Boolean!
-  message: String!
-  data: UserActiveChatCallData
-}
+  type UserActiveChatCallResponse {
+    success: Boolean!
+    message: String!
+    data: UserActiveChatCallData
+  }
   #---------END CHAT CALL---------
 
   #---------MATCHMAKING KUNDALI--
   input MatchmakingReportInput {
-  # Male birth details
+    # Male birth details
 
-  m_first_name: String!
-  m_last_name: String
-  m_day: Int!
-  m_month: Int!
-  m_year: Int!
-  m_hour: Int!
-  m_minute: Int!
-  m_latitude: Float!
-  m_longitude: Float!
-  m_timezone: Float!
-  m_place: String!
+    m_first_name: String!
+    m_last_name: String
+    m_day: Int!
+    m_month: Int!
+    m_year: Int!
+    m_hour: Int!
+    m_minute: Int!
+    m_latitude: Float!
+    m_longitude: Float!
+    m_timezone: Float!
+    m_place: String!
 
-  # Female birth details
+    # Female birth details
 
-  f_first_name: String!
-  f_last_name: String
-  f_day: Int!
-  f_month: Int!
-  f_year: Int!
-  f_hour: Int!
-  f_minute: Int!
-  f_latitude: Float!
-  f_longitude: Float!
-  f_timezone: Float!
-  f_place: String!
+    f_first_name: String!
+    f_last_name: String
+    f_day: Int!
+    f_month: Int!
+    f_year: Int!
+    f_hour: Int!
+    f_minute: Int!
+    f_latitude: Float!
+    f_longitude: Float!
+    f_timezone: Float!
+    f_place: String!
 
-  # Report configuration
+    # Report configuration
 
-  ashtakoot: Boolean = true
-  dashakoot: Boolean = true
-  papasamyam: Boolean = true
-  chart_style: String = "NORTH_INDIAN"
-  language: String = "en"
-}
+    ashtakoot: Boolean = true
+    dashakoot: Boolean = true
+    papasamyam: Boolean = true
+    chart_style: String = "NORTH_INDIAN"
+    language: String = "en"
+  }
   type DownloadMatchmakingReportResponse {
-  success: Boolean!
-  message: String!
-  bookingId: ID!
-  productName: String
-  productCode: String
-  reportYear: Int
-  paymentStatus: String
-  reportStatus: String
-  pdfUrl: String
-  downloadCount: Int
-  generatedAt: String
-}
+    success: Boolean!
+    message: String!
+    bookingId: ID!
+    productName: String
+    productCode: String
+    reportYear: Int
+    paymentStatus: String
+    reportStatus: String
+    pdfUrl: String
+    downloadCount: Int
+    generatedAt: String
+  }
 
-type KundaliReportPaymentLog {
-  id: ID!
-  userId: ID!
-  bookingId: ID!
+  type KundaliReportPaymentLog {
+    id: ID!
+    userId: ID!
+    bookingId: ID!
 
-  kundaliProductId: ID!
-  productName: String
-  productCode: String
-  productImage: String
-  category: String
+    kundaliProductId: ID!
+    productName: String
+    productCode: String
+    productImage: String
+    category: String
 
-  name: String
-  gender: String
-  dob: String
-  tob: String
-  pob: String
+    name: String
+    gender: String
+    dob: String
+    tob: String
+    pob: String
 
-  reportYear: Int
-  language: String
+    reportYear: Int
+    language: String
 
-  razorpayOrderId: String
-  razorpayPaymentId: String
+    razorpayOrderId: String
+    razorpayPaymentId: String
 
-  amount: Float!
-  totalAmount: Float!
-  payableAmount: Float!
+    amount: Float!
+    totalAmount: Float!
+    payableAmount: Float!
 
-  couponId: ID
-  discount: Float!
-  cashback: Float!
+    couponId: ID
+    discount: Float!
+    cashback: Float!
 
-  currency: String
+    currency: String
 
-  status: PaymentOrderStatus!
-  paymentStatus: PaymentStatus!
+    status: PaymentOrderStatus!
+    paymentStatus: PaymentStatus!
 
-  failureReason: String
+    failureReason: String
 
-  reportStatus: KundaliReportStatus!
+    reportStatus: KundaliReportStatus!
 
-  canDownload: Boolean!
+    canDownload: Boolean!
 
-  generatedAt: String
+    generatedAt: String
 
-  downloadCount: Int!
-  lastDownloadedAt: String
+    downloadCount: Int!
+    lastDownloadedAt: String
 
-  paidAt: String
-  createdAt: String!
-  updatedAt: String!
-}
+    paidAt: String
+    createdAt: String!
+    updatedAt: String!
+  }
 
-type KundaliReportPaymentLogPagination {
-  totalRecords: Int!
-  totalPages: Int!
-  currentPage: Int!
-  limit: Int!
-}
+  type KundaliReportPaymentLogPagination {
+    totalRecords: Int!
+    totalPages: Int!
+    currentPage: Int!
+    limit: Int!
+  }
 
-type KundaliReportPaymentLogsResponse {
-  success: Boolean!
-  message: String!
-  data: [KundaliReportPaymentLog!]!
-  pagination: KundaliReportPaymentLogPagination!
-}
+  type KundaliReportPaymentLogsResponse {
+    success: Boolean!
+    message: String!
+    data: [KundaliReportPaymentLog!]!
+    pagination: KundaliReportPaymentLogPagination!
+  }
 
-type KundaliReportInvoice {
-  id: ID!
+  type KundaliReportInvoice {
+    id: ID!
 
-  invoiceNo: String!
-  transactionId: String!
-  paymentOrderId: ID!
-  bookingId: ID!
-  userId: ID!
+    invoiceNo: String!
+    transactionId: String!
+    paymentOrderId: ID!
+    bookingId: ID!
+    userId: ID!
 
-  razorpayOrderId: String
-  razorpayPaymentId: String
+    razorpayOrderId: String
+    razorpayPaymentId: String
 
-  # Product information
+    # Product information
 
-  kundaliProductId: ID!
-  productName: String
-  productCode: String
-  productImage: String
-  category: String
+    kundaliProductId: ID!
+    productName: String
+    productCode: String
+    productImage: String
+    category: String
 
-  reportYear: Int
-  language: String
-  reportStatus: KundaliReportStatus
+    reportYear: Int
+    language: String
+    reportStatus: KundaliReportStatus
 
-  # Service invoice compatibility
+    # Service invoice compatibility
 
-  serviceType: String
-  serviceId: ID
-  serviceName: String
+    serviceType: String
+    serviceId: ID
+    serviceName: String
 
-  # Payment information
+    # Payment information
 
-  originalAmount: Float!
-  amount: Float!
-  discount: Float!
-  cashback: Float!
-  taxableAmount: Float!
+    originalAmount: Float!
+    amount: Float!
+    discount: Float!
+    cashback: Float!
+    taxableAmount: Float!
 
-  sgst: Float
-  cgst: Float
-  igst: Float
+    sgst: Float
+    cgst: Float
+    igst: Float
 
-  sgstRate: Float
-  cgstRate: Float
-  igstRate: Float
+    sgstRate: Float
+    cgstRate: Float
+    igstRate: Float
 
-  gstRate: Float!
+    gstRate: Float!
 
-  totalTax: Float!
-  totalAmount: Float!
-  amountReceived: Float!
+    totalTax: Float!
+    totalAmount: Float!
+    amountReceived: Float!
 
-  amountInWords: String
+    amountInWords: String
 
-  currency: String
-  paymentStatus: PaymentOrderStatus!
+    currency: String
+    paymentStatus: PaymentOrderStatus!
 
-  # Customer information
+    # Customer information
 
-  userName: String
-  mobile: String
+    userName: String
+    mobile: String
 
-  country: String
-  state: String
-  city: String
-  pincode: String
+    country: String
+    state: String
+    city: String
+    pincode: String
 
-  platform: String
+    platform: String
 
-  placeOfSupply: String
+    placeOfSupply: String
 
-  # Supplier information
+    # Supplier information
 
-  supplierGSTIN: String
-  supplierAddress: String
-  supplierState: String
+    supplierGSTIN: String
+    supplierAddress: String
+    supplierState: String
 
-  website: String
-  email: String
+    website: String
+    email: String
 
-  recipientGSTIN: String
-  transactionHistoryUrl: String
+    recipientGSTIN: String
+    transactionHistoryUrl: String
 
-  hsnSac: String
-  reverseCharge: Boolean
-  panNumber: String
+    hsnSac: String
+    reverseCharge: Boolean
+    panNumber: String
 
-  taxDetailsVerified: Boolean!
+    taxDetailsVerified: Boolean!
 
-  # Timestamps
+    # Timestamps
 
-  paidAt: String
-  createdAt: String!
-  updatedAt: String!
-}
+    paidAt: String
+    createdAt: String!
+    updatedAt: String!
+  }
   #-------END MATCHMAKING----
+  #--------START CODE -SUBSCRIPTION-------
+  # --------------------------------
+  # SUBSCRIPTION QUOTA PERIOD
+  # --------------------------------
+
+  enum SubscriptionQuotaPeriod {
+    LIFETIME
+    MONTHLY
+  }
+
+  # --------------------------------
+  # SUBSCRIPTION PLAN DETAIL
+  # --------------------------------
+
+  type SubscriptionPlanDetail {
+    id: ID!
+    planId: String!
+    title: String!
+    description: String
+    sortOrder: Int!
+    isActive: Boolean!
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  # --------------------------------
+  # SUBSCRIPTION PLAN
+  # --------------------------------
+
+  type SubscriptionPlan {
+    id: ID!
+
+    name: String!
+    code: String!
+    description: String
+
+    price: Float!
+    currency: String!
+
+    validityDays: Int!
+
+    unlimitedSessions: Boolean!
+    sessionsPerPeriod: Int
+
+    quotaPeriod: SubscriptionQuotaPeriod!
+
+    maxMinutesPerSession: Int!
+
+    allowedServices: [String!]!
+
+    badge: String
+
+    sortOrder: Int!
+
+    isPopular: Boolean!
+
+    isActive: Boolean!
+
+    details: [SubscriptionPlanDetail!]!
+
+    createdAt: String!
+    updatedAt: String!
+  }
+
+  # --------------------------------
+  # SUBSCRIPTION PLAN FILTER
+  # --------------------------------
+
+  input SubscriptionPlanFilterInput {
+    page: Int = 1
+
+    limit: Int = 10
+
+    search: String
+
+    isPopular: Boolean
+
+    quotaPeriod: SubscriptionQuotaPeriod
+
+    serviceType: String
+  }
+
+  # --------------------------------
+  # SUBSCRIPTION PLAN RESPONSE
+  # --------------------------------
+
+  type SubscriptionPlansResponse {
+    success: Boolean!
+
+    message: String!
+
+    data: [SubscriptionPlan!]!
+
+    totalCount: Int!
+
+    currentPage: Int!
+
+    totalPages: Int!
+  }
+  #------END CODE SUBSCRIPTION ------
 
   type Query {
     # puja services
@@ -2707,17 +2807,19 @@ type KundaliReportInvoice {
     getUserActiveChatCall: UserActiveChatCallResponse!
 
     getKudaliReportPaymentLogs(
-  page: Int
-  limit: Int
-  productCode: String
-  status: PaymentOrderStatus
-  startDate: String
-  endDate: String
-): KundaliReportPaymentLogsResponse!
+      page: Int
+      limit: Int
+      productCode: String
+      status: PaymentOrderStatus
+      startDate: String
+      endDate: String
+    ): KundaliReportPaymentLogsResponse!
 
-getKundaliReportInvoice(
-  transactionId: ID!
-): KundaliReportInvoice!
+    getKundaliReportInvoice(transactionId: ID!): KundaliReportInvoice!
+
+    getSubscriptionPlans(
+      filter: SubscriptionPlanFilterInput
+    ): SubscriptionPlansResponse!
   }
 
   type Mutation {
@@ -2823,7 +2925,6 @@ getKundaliReportInvoice(
 
     createHealingEnquiry(input: CreateHealingEnquiryInput!): HealingEnquiry!
 
-  
     #-------START KUNDALI REPORT------//
     createKundaliBooking(input: CreateKundaliBookingInput!): KundaliBooking!
     createKundaliOrder(
@@ -2847,9 +2948,8 @@ getKundaliReportInvoice(
     downloadKundaliReport(bookingId: ID!): DownloadKundaliReportResponse!
 
     downloadMatchmakingReport(
-  bookingId: ID!
-  payload: MatchmakingReportInput!
-): DownloadMatchmakingReportResponse!
-
+      bookingId: ID!
+      payload: MatchmakingReportInput!
+    ): DownloadMatchmakingReportResponse!
   }
 `;

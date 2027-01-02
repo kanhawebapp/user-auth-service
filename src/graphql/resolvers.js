@@ -4533,331 +4533,305 @@ module.exports = {
     },
 
     getKudaliReportPaymentLogs: async (
-  _,
-  {
-    page = 1,
-    limit = 10,
-    productCode,
-    status,
-    startDate,
-    endDate,
-  },
-  { user },
-) => {
-  try {
-    // -----------------------------------------------------
-    // 1. Validate authentication
-    // -----------------------------------------------------
+      _,
+      { page = 1, limit = 10, productCode, status, startDate, endDate },
+      { user },
+    ) => {
+      try {
+        // -----------------------------------------------------
+        // 1. Validate authentication
+        // -----------------------------------------------------
 
-    if (!user?.id) {
-      throw new Error("Unauthorized: Please login to continue");
-    }
+        if (!user?.id) {
+          throw new Error("Unauthorized: Please login to continue");
+        }
 
-    // -----------------------------------------------------
-    // 2. Validate pagination
-    // -----------------------------------------------------
+        // -----------------------------------------------------
+        // 2. Validate pagination
+        // -----------------------------------------------------
 
-    const currentPage = Math.max(1, Number(page) || 1);
+        const currentPage = Math.max(1, Number(page) || 1);
 
-    const pageLimit = Math.max(
-      1,
-      Math.min(100, Number(limit) || 10),
-    );
+        const pageLimit = Math.max(1, Math.min(100, Number(limit) || 10));
 
-    const skip = (currentPage - 1) * pageLimit;
+        const skip = (currentPage - 1) * pageLimit;
 
-    // -----------------------------------------------------
-    // 3. Build filters
-    // -----------------------------------------------------
+        // -----------------------------------------------------
+        // 3. Build filters
+        // -----------------------------------------------------
 
-    const where = {
-      userId: user.id,
-      booking: {
-        userId: user.id,
-      },
-    };
-
-    // Optional product code filter
-    if (productCode?.trim()) {
-      where.booking.productCode = {
-        equals: productCode.trim(),
-        mode: "insensitive",
-      };
-    }
-
-    // Optional payment status filter
-    if (status) {
-      where.status = status;
-    }
-
-    // -----------------------------------------------------
-    // 4. Start date filter
-    // -----------------------------------------------------
-
-    if (startDate) {
-      const parsedStartDate = new Date(startDate);
-
-      if (Number.isNaN(parsedStartDate.getTime())) {
-        throw new Error(
-          "Invalid startDate. Please provide a valid date.",
-        );
-      }
-
-      where.createdAt = {
-        ...where.createdAt,
-        gte: parsedStartDate,
-      };
-    }
-
-    // -----------------------------------------------------
-    // 5. End date filter
-    // -----------------------------------------------------
-
-    if (endDate) {
-      const parsedEndDate = new Date(endDate);
-
-      if (Number.isNaN(parsedEndDate.getTime())) {
-        throw new Error(
-          "Invalid endDate. Please provide a valid date.",
-        );
-      }
-
-      // Include the entire day for YYYY-MM-DD
-      if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
-        parsedEndDate.setUTCHours(23, 59, 59, 999);
-      }
-
-      where.createdAt = {
-        ...where.createdAt,
-        lte: parsedEndDate,
-      };
-    }
-
-    // Validate date range
-    if (
-      where.createdAt?.gte &&
-      where.createdAt?.lte &&
-      where.createdAt.gte > where.createdAt.lte
-    ) {
-      throw new Error(
-        "startDate cannot be later than endDate.",
-      );
-    }
-
-    // -----------------------------------------------------
-    // 6. Fetch payment logs and total records
-    // -----------------------------------------------------
-
-    const [paymentLogs, totalRecords] = await Promise.all([
-      prisma.kundaliPaymentOrder.findMany({
-        where,
-
-        orderBy: [
-          {
-            createdAt: "desc",
-          },
-          {
-            id: "desc",
-          },
-        ],
-
-        skip,
-        take: pageLimit,
-
-        select: {
-          id: true,
-          userId: true,
-          bookingId: true,
-
-          razorpayOrderId: true,
-          razorpayPaymentId: true,
-
-          totalAmount: true,
-          payableAmount: true,
-
-          couponId: true,
-          discount: true,
-          cashback: true,
-
-          currency: true,
-          status: true,
-          failureReason: true,
-
-          paidAt: true,
-          createdAt: true,
-          updatedAt: true,
-
+        const where = {
+          userId: user.id,
           booking: {
+            userId: user.id,
+          },
+        };
+
+        // Optional product code filter
+        if (productCode?.trim()) {
+          where.booking.productCode = {
+            equals: productCode.trim(),
+            mode: "insensitive",
+          };
+        }
+
+        // Optional payment status filter
+        if (status) {
+          where.status = status;
+        }
+
+        // -----------------------------------------------------
+        // 4. Start date filter
+        // -----------------------------------------------------
+
+        if (startDate) {
+          const parsedStartDate = new Date(startDate);
+
+          if (Number.isNaN(parsedStartDate.getTime())) {
+            throw new Error("Invalid startDate. Please provide a valid date.");
+          }
+
+          where.createdAt = {
+            ...where.createdAt,
+            gte: parsedStartDate,
+          };
+        }
+
+        // -----------------------------------------------------
+        // 5. End date filter
+        // -----------------------------------------------------
+
+        if (endDate) {
+          const parsedEndDate = new Date(endDate);
+
+          if (Number.isNaN(parsedEndDate.getTime())) {
+            throw new Error("Invalid endDate. Please provide a valid date.");
+          }
+
+          // Include the entire day for YYYY-MM-DD
+          if (/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+            parsedEndDate.setUTCHours(23, 59, 59, 999);
+          }
+
+          where.createdAt = {
+            ...where.createdAt,
+            lte: parsedEndDate,
+          };
+        }
+
+        // Validate date range
+        if (
+          where.createdAt?.gte &&
+          where.createdAt?.lte &&
+          where.createdAt.gte > where.createdAt.lte
+        ) {
+          throw new Error("startDate cannot be later than endDate.");
+        }
+
+        // -----------------------------------------------------
+        // 6. Fetch payment logs and total records
+        // -----------------------------------------------------
+
+        const [paymentLogs, totalRecords] = await Promise.all([
+          prisma.kundaliPaymentOrder.findMany({
+            where,
+
+            orderBy: [
+              {
+                createdAt: "desc",
+              },
+              {
+                id: "desc",
+              },
+            ],
+
+            skip,
+            take: pageLimit,
+
             select: {
               id: true,
-              kundaliProductId: true,
+              userId: true,
+              bookingId: true,
 
-              name: true,
-              gender: true,
-              dob: true,
-              tob: true,
-              pob: true,
+              razorpayOrderId: true,
+              razorpayPaymentId: true,
 
-              productName: true,
-              productCode: true,
-              reportYear: true,
-              language: true,
+              totalAmount: true,
+              payableAmount: true,
 
-              amount: true,
+              couponId: true,
+              discount: true,
+              cashback: true,
 
-              paymentStatus: true,
-              reportStatus: true,
-
-              pdfPath: true,
-              generatedAt: true,
-
-              downloadCount: true,
-              lastDownloadedAt: true,
+              currency: true,
+              status: true,
+              failureReason: true,
 
               paidAt: true,
+              createdAt: true,
+              updatedAt: true,
 
-              kundaliProduct: {
+              booking: {
                 select: {
                   id: true,
+                  kundaliProductId: true,
+
                   name: true,
-                  code: true,
-                  image: true,
-                  category: true,
+                  gender: true,
+                  dob: true,
+                  tob: true,
+                  pob: true,
+
+                  productName: true,
+                  productCode: true,
+                  reportYear: true,
+                  language: true,
+
+                  amount: true,
+
+                  paymentStatus: true,
+                  reportStatus: true,
+
+                  pdfPath: true,
+                  generatedAt: true,
+
+                  downloadCount: true,
+                  lastDownloadedAt: true,
+
+                  paidAt: true,
+
+                  kundaliProduct: {
+                    select: {
+                      id: true,
+                      name: true,
+                      code: true,
+                      image: true,
+                      category: true,
+                    },
+                  },
                 },
               },
             },
+          }),
+
+          prisma.kundaliPaymentOrder.count({
+            where,
+          }),
+        ]);
+
+        // -----------------------------------------------------
+        // 7. Format response data
+        // -----------------------------------------------------
+
+        const data = paymentLogs.map((payment) => {
+          const booking = payment.booking;
+          const product = booking.kundaliProduct;
+
+          // A report can only be downloaded when payment
+          // is successful and the report is ready.
+          const canDownload =
+            booking.paymentStatus === "SUCCESS" &&
+            booking.reportStatus === "READY" &&
+            Boolean(booking.pdfPath);
+
+          return {
+            id: payment.id,
+            userId: payment.userId,
+            bookingId: payment.bookingId,
+
+            // Product information
+            kundaliProductId: booking.kundaliProductId,
+
+            productName: booking.productName || product?.name || null,
+
+            productCode: booking.productCode || product?.code || null,
+
+            productImage: product?.image ?? null,
+            category: product?.category ?? null,
+
+            // Birth information
+            name: booking.name,
+            gender: booking.gender,
+            dob: booking.dob,
+            tob: booking.tob,
+            pob: booking.pob,
+
+            // Report information
+            reportYear: booking.reportYear,
+            language: booking.language,
+
+            // Payment information
+            razorpayOrderId: payment.razorpayOrderId,
+            razorpayPaymentId: payment.razorpayPaymentId,
+
+            amount: Number(booking.amount),
+
+            totalAmount: Number(payment.totalAmount),
+            payableAmount: Number(payment.payableAmount),
+
+            couponId: payment.couponId,
+            discount: Number(payment.discount),
+            cashback: Number(payment.cashback),
+
+            currency: payment.currency,
+
+            status: payment.status,
+            paymentStatus: booking.paymentStatus,
+
+            failureReason: payment.failureReason,
+
+            // Report status
+            reportStatus: booking.reportStatus,
+
+            canDownload,
+
+            generatedAt: booking.generatedAt?.toISOString() ?? null,
+
+            downloadCount: booking.downloadCount,
+
+            lastDownloadedAt: booking.lastDownloadedAt?.toISOString() ?? null,
+
+            // Payment timestamps
+            paidAt: payment.paidAt?.toISOString() ?? null,
+
+            createdAt: payment.createdAt.toISOString(),
+
+            updatedAt: payment.updatedAt.toISOString(),
+          };
+        });
+
+        // -----------------------------------------------------
+        // 8. Calculate pagination
+        // -----------------------------------------------------
+
+        const totalPages = Math.ceil(totalRecords / pageLimit);
+
+        // -----------------------------------------------------
+        // 9. Return response
+        // -----------------------------------------------------
+
+        return {
+          success: true,
+
+          message: "Kundali report payment logs fetched successfully",
+
+          data,
+
+          pagination: {
+            totalRecords,
+            totalPages,
+            currentPage,
+            limit: pageLimit,
           },
-        },
-      }),
+        };
+      } catch (error) {
+        console.error("getKudaliReportPaymentLogs error:", error);
 
-      prisma.kundaliPaymentOrder.count({
-        where,
-      }),
-    ]);
-
-    // -----------------------------------------------------
-    // 7. Format response data
-    // -----------------------------------------------------
-
-    const data = paymentLogs.map((payment) => {
-      const booking = payment.booking;
-      const product = booking.kundaliProduct;
-
-      // A report can only be downloaded when payment
-      // is successful and the report is ready.
-      const canDownload =
-        booking.paymentStatus === "SUCCESS" &&
-        booking.reportStatus === "READY" &&
-        Boolean(booking.pdfPath);
-
-      return {
-        id: payment.id,
-        userId: payment.userId,
-        bookingId: payment.bookingId,
-
-        // Product information
-        kundaliProductId: booking.kundaliProductId,
-
-        productName:
-          booking.productName || product?.name || null,
-
-        productCode:
-          booking.productCode || product?.code || null,
-
-        productImage: product?.image ?? null,
-        category: product?.category ?? null,
-
-        // Birth information
-        name: booking.name,
-        gender: booking.gender,
-        dob: booking.dob,
-        tob: booking.tob,
-        pob: booking.pob,
-
-        // Report information
-        reportYear: booking.reportYear,
-        language: booking.language,
-
-        // Payment information
-        razorpayOrderId: payment.razorpayOrderId,
-        razorpayPaymentId: payment.razorpayPaymentId,
-
-        amount: Number(booking.amount),
-
-        totalAmount: Number(payment.totalAmount),
-        payableAmount: Number(payment.payableAmount),
-
-        couponId: payment.couponId,
-        discount: Number(payment.discount),
-        cashback: Number(payment.cashback),
-
-        currency: payment.currency,
-
-        status: payment.status,
-        paymentStatus: booking.paymentStatus,
-
-        failureReason: payment.failureReason,
-
-        // Report status
-        reportStatus: booking.reportStatus,
-
-        canDownload,
-
-        generatedAt:
-          booking.generatedAt?.toISOString() ?? null,
-
-        downloadCount: booking.downloadCount,
-
-        lastDownloadedAt:
-          booking.lastDownloadedAt?.toISOString() ?? null,
-
-        // Payment timestamps
-        paidAt: payment.paidAt?.toISOString() ?? null,
-
-        createdAt: payment.createdAt.toISOString(),
-
-        updatedAt: payment.updatedAt.toISOString(),
-      };
-    });
-
-    // -----------------------------------------------------
-    // 8. Calculate pagination
-    // -----------------------------------------------------
-
-    const totalPages = Math.ceil(
-      totalRecords / pageLimit,
-    );
-
-    // -----------------------------------------------------
-    // 9. Return response
-    // -----------------------------------------------------
-
-    return {
-      success: true,
-
-      message: "Kundali report payment logs fetched successfully",
-
-      data,
-
-      pagination: {
-        totalRecords,
-        totalPages,
-        currentPage,
-        limit: pageLimit,
-      },
-    };
-  } catch (error) {
-    console.error(
-      "getKudaliReportPaymentLogs error:",
-      error,
-    );
-
-    throw new Error(
-      error.message ||
-        "Failed to fetch Kundali report payment logs",
-    );
-  }
-},
+        throw new Error(
+          error.message || "Failed to fetch Kundali report payment logs",
+        );
+      }
+    },
 
     getMyBookedPujaService: async (
       _,
@@ -5342,450 +5316,395 @@ module.exports = {
       }
     },
 
-  getKundaliReportInvoice: async (
-  _,
-  { transactionId },
-  { user },
-) => {
-  try {
-    // -----------------------------------------------------
-    // 1. Validate authentication
-    // -----------------------------------------------------
+    getKundaliReportInvoice: async (_, { transactionId }, { user }) => {
+      try {
+        // -----------------------------------------------------
+        // 1. Validate authentication
+        // -----------------------------------------------------
 
-    if (!user?.id) {
-      throw new Error("Unauthorized: Please login to continue");
-    }
+        if (!user?.id) {
+          throw new Error("Unauthorized: Please login to continue");
+        }
 
-    if (!transactionId) {
-      throw new Error("Transaction ID is required");
-    }
+        if (!transactionId) {
+          throw new Error("Transaction ID is required");
+        }
 
-    // -----------------------------------------------------
-    // 2. Find Kundali payment transaction
-    // -----------------------------------------------------
+        // -----------------------------------------------------
+        // 2. Find Kundali payment transaction
+        // -----------------------------------------------------
 
-    console.log("[getKundaliReportInvoice]", {
-      transactionId,
-      userId: user.id,
-    });
-
-    const transaction = await prisma.kundaliPaymentOrder.findFirst({
-      where: {
-        id: transactionId,
-        userId: user.id,
-
-        booking: {
+        console.log("[getKundaliReportInvoice]", {
+          transactionId,
           userId: user.id,
-        },
-      },
+        });
 
-      include: {
-        user: true,
+        const transaction = await prisma.kundaliPaymentOrder.findFirst({
+          where: {
+            id: transactionId,
+            userId: user.id,
 
-        booking: {
-          include: {
-            kundaliProduct: true,
+            booking: {
+              userId: user.id,
+            },
           },
-        },
-      },
-    });
 
-    if (!transaction) {
-      throw new Error(
-        "Kundali report payment transaction not found",
-      );
-    }
+          include: {
+            user: true,
 
-    // -----------------------------------------------------
-    // 3. Validate payment status
-    // -----------------------------------------------------
+            booking: {
+              include: {
+                kundaliProduct: true,
+              },
+            },
+          },
+        });
 
-    if (transaction.status !== "PAID") {
-      throw new Error(
-        "Invoice is available only for successful payments",
-      );
-    }
+        if (!transaction) {
+          throw new Error("Kundali report payment transaction not found");
+        }
 
-    const booking = transaction.booking;
+        // -----------------------------------------------------
+        // 3. Validate payment status
+        // -----------------------------------------------------
 
-    if (!booking) {
-      throw new Error("Kundali booking not found");
-    }
+        if (transaction.status !== "PAID") {
+          throw new Error("Invoice is available only for successful payments");
+        }
 
-    if (booking.paymentStatus !== "SUCCESS") {
-      throw new Error(
-        "Kundali booking payment is not completed",
-      );
-    }
+        const booking = transaction.booking;
 
-    const product = booking.kundaliProduct;
+        if (!booking) {
+          throw new Error("Kundali booking not found");
+        }
 
-    // -----------------------------------------------------
-    // 4. Calculate invoice amounts
-    // -----------------------------------------------------
+        if (booking.paymentStatus !== "SUCCESS") {
+          throw new Error("Kundali booking payment is not completed");
+        }
 
-    const roundAmount = (value) => {
-      return (
-        Math.round(
-          (Number(value) + Number.EPSILON) * 100,
-        ) / 100
-      );
-    };
+        const product = booking.kundaliProduct;
 
-    // Original product amount before discount
-    const originalAmount = roundAmount(
-      transaction.totalAmount ?? booking.amount ?? 0,
-    );
+        // -----------------------------------------------------
+        // 4. Calculate invoice amounts
+        // -----------------------------------------------------
 
-    const discount = roundAmount(
-      transaction.discount ?? 0,
-    );
+        const roundAmount = (value) => {
+          return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+        };
 
-    const cashback = roundAmount(
-      transaction.cashback ?? 0,
-    );
+        // Original product amount before discount
+        const originalAmount = roundAmount(
+          transaction.totalAmount ?? booking.amount ?? 0,
+        );
 
-    // Actual payable amount after discount
-    const totalAmount = roundAmount(
-      transaction.payableAmount ??
-        originalAmount - discount,
-    );
+        const discount = roundAmount(transaction.discount ?? 0);
 
-    if (
-      !Number.isFinite(totalAmount) ||
-      totalAmount < 0
-    ) {
-      throw new Error("Invalid transaction amount");
-    }
+        const cashback = roundAmount(transaction.cashback ?? 0);
 
-    // -----------------------------------------------------
-    // 5. Calculate GST
-    // -----------------------------------------------------
+        // Actual payable amount after discount
+        const totalAmount = roundAmount(
+          transaction.payableAmount ?? originalAmount - discount,
+        );
 
-    // Assumption: GST-inclusive pricing at 18%.
-    const gstRate = 18;
+        if (!Number.isFinite(totalAmount) || totalAmount < 0) {
+          throw new Error("Invalid transaction amount");
+        }
 
-    const taxableAmount = roundAmount(
-      totalAmount / (1 + gstRate / 100),
-    );
+        // -----------------------------------------------------
+        // 5. Calculate GST
+        // -----------------------------------------------------
 
-    const totalTax = roundAmount(
-      totalAmount - taxableAmount,
-    );
+        // Assumption: GST-inclusive pricing at 18%.
+        const gstRate = 18;
 
-    // -----------------------------------------------------
-    // 6. Resolve billing address
-    // -----------------------------------------------------
+        const taxableAmount = roundAmount(totalAmount / (1 + gstRate / 100));
 
-    const userName =
-      transaction.user?.name || "-";
+        const totalTax = roundAmount(totalAmount - taxableAmount);
 
-    const mobile =
-      transaction.user?.mobile || "-";
+        // -----------------------------------------------------
+        // 6. Resolve billing address
+        // -----------------------------------------------------
 
-    // Fetch billing location directly from payment order
-    const country =
-      transaction.country?.trim() || "-";
+        const userName = transaction.user?.name || "-";
 
-    const state =
-      transaction.state?.trim() || "-";
+        const mobile = transaction.user?.mobile || "-";
 
-    const city =
-      transaction.city?.trim() || "-";
+        // Fetch billing location directly from payment order
+        const country = transaction.country?.trim() || "-";
 
-    const platform =
-      transaction.platform?.trim().toUpperCase() || "-";
+        const state = transaction.state?.trim() || "-";
 
-    // Pincode is not available in KundaliPaymentOrder
-    const pincode =
-      transaction.user?.pincode || "-";
+        const city = transaction.city?.trim() || "-";
 
-    // Supplier is registered in Delhi
-    const supplierState = "Delhi";
+        const platform = transaction.platform?.trim().toUpperCase() || "-";
 
-    const normalizedState = state
-      .trim()
-      .toLowerCase();
+        // Pincode is not available in KundaliPaymentOrder
+        const pincode = transaction.user?.pincode || "-";
 
-    const normalizedCountry = country
-      .trim()
-      .toLowerCase();
+        // Supplier is registered in Delhi
+        const supplierState = "Delhi";
 
-    const isIndianCustomer = [
-      "india",
-      "in",
-      "ind",
-    ].includes(normalizedCountry);
+        const normalizedState = state.trim().toLowerCase();
 
-    const isDelhiCustomer = [
-      "delhi",
-      "new delhi",
-      "nct of delhi",
-      "delhi nct",
-      "national capital territory of delhi",
-      "07",
-    ].includes(normalizedState);
+        const normalizedCountry = country.trim().toLowerCase();
 
-    const hasBillingState = Boolean(
-      normalizedState &&
-      ![
-        "-",
-        "unknown",
-        "null",
-        "undefined",
-        "n/a",
-        "delhi ncr",
-        "ncr",
-      ].includes(normalizedState),
-    );
+        const isIndianCustomer = ["india", "in", "ind"].includes(
+          normalizedCountry,
+        );
 
-    // -----------------------------------------------------
-    // 7. Calculate CGST, SGST and IGST
-    // -----------------------------------------------------
+        const isDelhiCustomer = [
+          "delhi",
+          "new delhi",
+          "nct of delhi",
+          "delhi nct",
+          "national capital territory of delhi",
+          "07",
+        ].includes(normalizedState);
 
-    let sgst = null;
-    let cgst = null;
-    let igst = null;
+        const hasBillingState = Boolean(
+          normalizedState &&
+          ![
+            "-",
+            "unknown",
+            "null",
+            "undefined",
+            "n/a",
+            "delhi ncr",
+            "ncr",
+          ].includes(normalizedState),
+        );
 
-    let sgstRate = null;
-    let cgstRate = null;
-    let igstRate = null;
+        // -----------------------------------------------------
+        // 7. Calculate CGST, SGST and IGST
+        // -----------------------------------------------------
 
-    let taxDetailsVerified = false;
+        let sgst = null;
+        let cgst = null;
+        let igst = null;
 
-    if (isIndianCustomer && hasBillingState) {
-      if (isDelhiCustomer) {
-        // -----------------------------------------------
-        // Intra-state transaction
-        // Delhi supplier + Delhi customer
-        // -----------------------------------------------
+        let sgstRate = null;
+        let cgstRate = null;
+        let igstRate = null;
 
-        sgstRate = gstRate / 2;
-        cgstRate = gstRate / 2;
-        igstRate = 0;
+        let taxDetailsVerified = false;
 
-        sgst = roundAmount(totalTax / 2);
+        if (isIndianCustomer && hasBillingState) {
+          if (isDelhiCustomer) {
+            // -----------------------------------------------
+            // Intra-state transaction
+            // Delhi supplier + Delhi customer
+            // -----------------------------------------------
 
-        // Prevent rounding differences
-        cgst = roundAmount(totalTax - sgst);
+            sgstRate = gstRate / 2;
+            cgstRate = gstRate / 2;
+            igstRate = 0;
 
-        igst = 0;
+            sgst = roundAmount(totalTax / 2);
 
-        taxDetailsVerified = true;
-      } else {
-        // -----------------------------------------------
-        // Inter-state transaction
-        // Delhi supplier + Other Indian state
-        // -----------------------------------------------
+            // Prevent rounding differences
+            cgst = roundAmount(totalTax - sgst);
 
-        sgstRate = 0;
-        cgstRate = 0;
-        igstRate = gstRate;
+            igst = 0;
 
-        sgst = 0;
-        cgst = 0;
-        igst = totalTax;
+            taxDetailsVerified = true;
+          } else {
+            // -----------------------------------------------
+            // Inter-state transaction
+            // Delhi supplier + Other Indian state
+            // -----------------------------------------------
 
-        taxDetailsVerified = true;
+            sgstRate = 0;
+            cgstRate = 0;
+            igstRate = gstRate;
+
+            sgst = 0;
+            cgst = 0;
+            igst = totalTax;
+
+            taxDetailsVerified = true;
+          }
+        }
+
+        // -----------------------------------------------------
+        // 8. Resolve product information
+        // -----------------------------------------------------
+
+        const productName =
+          booking.productName || product?.name || "Kundali Report";
+
+        const productCode = booking.productCode || product?.code || "-";
+
+        // -----------------------------------------------------
+        // 9. Generate invoice reference
+        // -----------------------------------------------------
+
+        const invoiceNo = `KND-INV-${transaction.id
+          .replace(/-/g, "")
+          .toUpperCase()}`;
+
+        // -----------------------------------------------------
+        // 10. Convert amount into words
+        // -----------------------------------------------------
+
+        // const amountInWords =
+        //   (transaction.currency || "INR") === "INR"
+        //     ? convertKundaliAmountInWords(totalAmount)
+        //     : null;
+
+        // -----------------------------------------------------
+        // 11. Return invoice details
+        // -----------------------------------------------------
+
+        return {
+          id: transaction.id,
+
+          invoiceNo,
+
+          transactionId: transaction.razorpayPaymentId || transaction.id,
+
+          paymentOrderId: transaction.id,
+
+          bookingId: booking.id,
+
+          userId: transaction.userId,
+
+          razorpayOrderId: transaction.razorpayOrderId || null,
+
+          razorpayPaymentId: transaction.razorpayPaymentId || null,
+
+          // ---------------------------------------------------
+          // Product information
+          // ---------------------------------------------------
+
+          kundaliProductId: booking.kundaliProductId,
+
+          productName,
+
+          productCode,
+
+          productImage: product?.image || null,
+
+          category: product?.category || null,
+
+          reportYear: booking.reportYear ?? null,
+
+          language: booking.language,
+
+          reportStatus: booking.reportStatus,
+
+          // Existing service invoice compatibility
+
+          serviceType: "KUNDALI",
+
+          serviceId: booking.kundaliProductId,
+
+          serviceName: productName,
+
+          // ---------------------------------------------------
+          // Payment information
+          // ---------------------------------------------------
+
+          originalAmount,
+
+          amount: taxableAmount,
+
+          discount,
+
+          cashback,
+
+          taxableAmount,
+
+          sgst,
+
+          cgst,
+
+          igst,
+
+          sgstRate,
+
+          cgstRate,
+
+          igstRate,
+
+          gstRate,
+
+          totalTax,
+
+          totalAmount,
+
+          amountReceived: totalAmount,
+
+          amountInWords: this.amountInWords ? this.amountInWords(amount) : null,
+
+          currency: transaction.currency || "INR",
+
+          paymentStatus: transaction.status,
+
+          // ---------------------------------------------------
+          // Customer information
+          // ---------------------------------------------------
+
+          userName,
+
+          mobile,
+
+          country,
+
+          state,
+
+          city,
+
+          pincode,
+
+          platform,
+
+          placeOfSupply: state,
+
+          // ---------------------------------------------------
+          // Supplier information
+          // ---------------------------------------------------
+
+          supplierGSTIN: "07ABBFM1961C1ZN",
+
+          supplierAddress:
+            "2ND FLOOR, 1511/2B, Kotla Mubarakpur, Bhishma Pitamah Marg, Wazir Nagar, New Delhi, South East Delhi, Delhi, 110003",
+
+          supplierState,
+
+          website: "www.dhwaniastro.com",
+
+          email: "support@dhwaniastro.com",
+
+          recipientGSTIN: "-",
+
+          transactionHistoryUrl: "-",
+
+          hsnSac: "999799",
+
+          reverseCharge: false,
+
+          panNumber: "ABBFM1961C",
+
+          taxDetailsVerified,
+
+          // ---------------------------------------------------
+          // Timestamps
+          // ---------------------------------------------------
+
+          paidAt: transaction.paidAt?.toISOString() ?? null,
+
+          createdAt: transaction.createdAt.toISOString(),
+
+          updatedAt: transaction.updatedAt.toISOString(),
+        };
+      } catch (error) {
+        console.error("getKundaliReportInvoice error:", error);
+
+        throw new Error(
+          error.message || "Failed to fetch Kundali report invoice",
+        );
       }
-    }
-
-    // -----------------------------------------------------
-    // 8. Resolve product information
-    // -----------------------------------------------------
-
-    const productName =
-      booking.productName ||
-      product?.name ||
-      "Kundali Report";
-
-    const productCode =
-      booking.productCode ||
-      product?.code ||
-      "-";
-
-    // -----------------------------------------------------
-    // 9. Generate invoice reference
-    // -----------------------------------------------------
-
-    const invoiceNo = `KND-INV-${transaction.id
-      .replace(/-/g, "")
-      .toUpperCase()}`;
-
-    // -----------------------------------------------------
-    // 10. Convert amount into words
-    // -----------------------------------------------------
-
-    // const amountInWords =
-    //   (transaction.currency || "INR") === "INR"
-    //     ? convertKundaliAmountInWords(totalAmount)
-    //     : null;
-
-    // -----------------------------------------------------
-    // 11. Return invoice details
-    // -----------------------------------------------------
-
-    return {
-      id: transaction.id,
-
-      invoiceNo,
-
-      transactionId:
-        transaction.razorpayPaymentId ||
-        transaction.id,
-
-      paymentOrderId: transaction.id,
-
-      bookingId: booking.id,
-
-      userId: transaction.userId,
-
-      razorpayOrderId:
-        transaction.razorpayOrderId || null,
-
-      razorpayPaymentId:
-        transaction.razorpayPaymentId || null,
-
-      // ---------------------------------------------------
-      // Product information
-      // ---------------------------------------------------
-
-      kundaliProductId: booking.kundaliProductId,
-
-      productName,
-
-      productCode,
-
-      productImage: product?.image || null,
-
-      category: product?.category || null,
-
-      reportYear: booking.reportYear ?? null,
-
-      language: booking.language,
-
-      reportStatus: booking.reportStatus,
-
-      // Existing service invoice compatibility
-
-      serviceType: "KUNDALI",
-
-      serviceId: booking.kundaliProductId,
-
-      serviceName: productName,
-
-      // ---------------------------------------------------
-      // Payment information
-      // ---------------------------------------------------
-
-      originalAmount,
-
-      amount: taxableAmount,
-
-      discount,
-
-      cashback,
-
-      taxableAmount,
-
-      sgst,
-
-      cgst,
-
-      igst,
-
-      sgstRate,
-
-      cgstRate,
-
-      igstRate,
-
-      gstRate,
-
-      totalTax,
-
-      totalAmount,
-
-      amountReceived: totalAmount,
-
-       amountInWords: this.amountInWords ? this.amountInWords(amount) : null,
-
-      currency: transaction.currency || "INR",
-
-      paymentStatus: transaction.status,
-
-      // ---------------------------------------------------
-      // Customer information
-      // ---------------------------------------------------
-
-      userName,
-
-      mobile,
-
-      country,
-
-      state,
-
-      city,
-
-      pincode,
-
-      platform,
-
-      placeOfSupply: state,
-
-      // ---------------------------------------------------
-      // Supplier information
-      // ---------------------------------------------------
-
-      supplierGSTIN: "07ABBFM1961C1ZN",
-
-      supplierAddress:
-        "2ND FLOOR, 1511/2B, Kotla Mubarakpur, Bhishma Pitamah Marg, Wazir Nagar, New Delhi, South East Delhi, Delhi, 110003",
-
-      supplierState,
-
-      website: "www.dhwaniastro.com",
-
-      email: "support@dhwaniastro.com",
-
-      recipientGSTIN: "-",
-
-      transactionHistoryUrl: "-",
-
-      hsnSac: "999799",
-
-      reverseCharge: false,
-
-      panNumber: "ABBFM1961C",
-
-      taxDetailsVerified,
-
-      // ---------------------------------------------------
-      // Timestamps
-      // ---------------------------------------------------
-
-      paidAt:
-        transaction.paidAt?.toISOString() ?? null,
-
-      createdAt:
-        transaction.createdAt.toISOString(),
-
-      updatedAt:
-        transaction.updatedAt.toISOString(),
-    };
-  } catch (error) {
-    console.error(
-      "getKundaliReportInvoice error:",
-      error,
-    );
-
-    throw new Error(
-      error.message ||
-        "Failed to fetch Kundali report invoice",
-    );
-  }
-},
+    },
     getLiveStatus: async (_, { chatRoomId }, { user }) => {
       try {
         // Authentication
@@ -6699,6 +6618,212 @@ module.exports = {
         console.error("getUserActiveChatCall error:", error);
 
         throw new Error(error.message || "Failed to fetch active chat or call");
+      }
+    },
+    getSubscriptionPlans: async (_, { filter }, { user }) => {
+      try {
+        // 1. Authentication
+
+        if (!user?.id) {
+          throw new Error("Unauthorized: Please login to continue");
+        }
+
+        // 2. Extract filters
+
+        const {
+          page = 1,
+          limit = 10,
+          search,
+          isPopular,
+          quotaPeriod,
+          serviceType,
+        } = filter || {};
+
+        // 3. Pagination
+
+        const currentPage = Math.max(1, Number(page) || 1);
+
+        const pageLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+
+        const skip = (currentPage - 1) * pageLimit;
+
+        // 4. Build where condition
+
+        const where = {
+          isActive: true,
+
+          ...(typeof isPopular === "boolean" && {
+            isPopular,
+          }),
+
+          ...(quotaPeriod && {
+            quotaPeriod,
+          }),
+        };
+
+        // 5. Search filter
+
+        if (search?.trim()) {
+          const searchValue = search.trim();
+
+          where.OR = [
+            {
+              name: {
+                contains: searchValue,
+                mode: "insensitive",
+              },
+            },
+
+            {
+              code: {
+                contains: searchValue,
+                mode: "insensitive",
+              },
+            },
+
+            {
+              description: {
+                contains: searchValue,
+                mode: "insensitive",
+              },
+            },
+          ];
+        }
+
+        // 6. Service type filter
+
+        if (serviceType?.trim()) {
+          const service = serviceType.trim().toUpperCase();
+
+          const validServices = ["CHAT", "CALL"];
+
+          if (!validServices.includes(service)) {
+            throw new Error("Invalid subscription service type");
+          }
+
+          where.allowedServices = {
+            has: service,
+          };
+        }
+
+        // 7. Fetch subscription plans and total count
+
+        const [subscriptionPlans, totalCount] = await Promise.all([
+          prisma.subscriptionPlan.findMany({
+            where,
+
+            include: {
+              details: {
+                where: {
+                  isActive: true,
+                },
+
+                orderBy: [
+                  {
+                    sortOrder: "asc",
+                  },
+                  {
+                    id: "asc",
+                  },
+                ],
+              },
+            },
+
+            orderBy: [
+              {
+                sortOrder: "asc",
+              },
+              {
+                createdAt: "desc",
+              },
+              {
+                id: "asc",
+              },
+            ],
+
+            skip,
+
+            take: pageLimit,
+          }),
+
+          prisma.subscriptionPlan.count({
+            where,
+          }),
+        ]);
+
+        // 8. Return response
+
+        return {
+          success: true,
+
+          message: "Subscription plans fetched successfully",
+
+          data: subscriptionPlans.map((plan) => ({
+            id: plan.id,
+
+            name: plan.name,
+
+            code: plan.code,
+
+            description: plan.description,
+
+            price: plan.price,
+
+            currency: plan.currency,
+
+            validityDays: plan.validityDays,
+
+            unlimitedSessions: plan.unlimitedSessions,
+
+            sessionsPerPeriod: plan.sessionsPerPeriod,
+
+            quotaPeriod: plan.quotaPeriod,
+
+            maxMinutesPerSession: plan.maxMinutesPerSession,
+
+            allowedServices: plan.allowedServices,
+
+            badge: plan.badge,
+
+            sortOrder: plan.sortOrder,
+
+            isPopular: plan.isPopular,
+
+            isActive: plan.isActive,
+
+            details: plan.details.map((detail) => ({
+              id: detail.id,
+
+              planId: detail.planId,
+
+              title: detail.title,
+
+              description: detail.description,
+
+              sortOrder: detail.sortOrder,
+
+              isActive: detail.isActive,
+
+              createdAt: detail.createdAt?.toISOString(),
+
+              updatedAt: detail.updatedAt?.toISOString(),
+            })),
+
+            createdAt: plan.createdAt?.toISOString(),
+
+            updatedAt: plan.updatedAt?.toISOString(),
+          })),
+
+          totalCount,
+
+          currentPage,
+
+          totalPages: Math.ceil(totalCount / pageLimit),
+        };
+      } catch (error) {
+        console.error("getSubscriptionPlans error:", error);
+
+        throw new Error(error.message || "Failed to fetch subscription plans");
       }
     },
   },
@@ -11375,7 +11500,6 @@ module.exports = {
 
     createKundaliBooking: async (_, { input }, context) => {
       try {
-
         // =====================================================
         // 1. AUTHENTICATION
         // =====================================================
@@ -13513,9 +13637,9 @@ module.exports = {
         // =====================================================
 
         const validateString = (value, fieldName) => {
-          console.log(fieldName +"====1==========="+fieldName);
+          console.log(fieldName + "====1===========" + fieldName);
           if (typeof value !== "string" || !value.trim()) {
-             console.log(fieldName +"===========2222222222===="+fieldName);
+            console.log(fieldName + "===========2222222222====" + fieldName);
             throw new Error(`${fieldName} is required`);
           }
 
@@ -13530,7 +13654,7 @@ module.exports = {
           integer = false,
         ) => {
           if (typeof value !== "number" || !Number.isFinite(value)) {
-             console.log(fieldName +"==========33333333333====="+fieldName);
+            console.log(fieldName + "==========33333333333=====" + fieldName);
             throw new Error(`Invalid ${fieldName}`);
           }
 
