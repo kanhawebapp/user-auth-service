@@ -6825,7 +6825,7 @@ module.exports = {
     );
   }
 },
-getSubscriptionPlanAstrologers: async (_, __, { prisma }) => {
+getSubscriptionPlanAstrologers: async (_, __) => {
   return await prisma.subscriptionPlanAstrologer.findMany({
     where: {
       plan: {
